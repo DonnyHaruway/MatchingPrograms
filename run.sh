@@ -4,10 +4,10 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "$0")" && pwd)"
 cd "$ROOT_DIR"
 
-BIN="./build/experiments/exhaustive/exhaustive_weakly_stable_binary_col_prefs"
+BIN="./build/experiments/exhaustive/exhaustive_stable_binary_col_prefs"
 RESULT_DIR="./experiments/exhaustive/results"
-PID_FILE="$RESULT_DIR/weakly_stable_symmetry.pid"
-LATEST_FILE="$RESULT_DIR/weakly_stable_symmetry.latest"
+PID_FILE="$RESULT_DIR/stable_symmetry.pid"
+LATEST_FILE="$RESULT_DIR/stable_symmetry.latest"
 
 start() {
     mkdir -p "$RESULT_DIR"
@@ -28,7 +28,7 @@ start() {
     fi
 
     ts="$(date +%Y%m%d_%H%M%S)"
-    out="$RESULT_DIR/weakly_stable_symmetry_${ts}.txt"
+    out="$RESULT_DIR/stable_symmetry_${ts}.txt"
 
     nohup "$BIN" > "$out" 2>&1 &
     pid="$!"

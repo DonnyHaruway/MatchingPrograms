@@ -41,7 +41,7 @@ public:
     void report(std::ostream &out, std::uint64_t trial, double seconds) const
     {
         if (checked[0] != 1) throw std::logic_error("missing empty matching");
-        out << "Complete exhaustive universal-replacement stability search\n"
+        out << "Complete exhaustive weak-stability stability search\n"
             << "trial=" << trial << " (zero-based)\nseed=" << config.seed
             << "\nconflict_pairs=" << config.conflict_pair_counts.front()
             << "\ncolleague_mode=" << config.colleague_mode << "\nfirm_scores=" << config.firm_scores
@@ -49,7 +49,7 @@ public:
         for (int cap : config.capacities) out << cap << ' ';
         out << "\ncomplete_enumeration=true\nvacancy_blocking=true\n"
             << "capacity_feasible_matchings_checked=" << std::accumulate(checked.begin(), checked.end(), std::uint64_t{0})
-            << "\nuniversal_replacement_stable_matchings=" << std::accumulate(stable.begin(), stable.end(), std::uint64_t{0})
+            << "\nweak_stability_stable_matchings=" << std::accumulate(stable.begin(), stable.end(), std::uint64_t{0})
             << "\nall_8_matched_stable_matchings=" << stable.back()
             << "\nall_8_matched_stable_exists=" << (stable.back() ? "true" : "false")
             << "\n\nmatched_workers,checked_count,stable_count\n";
@@ -73,7 +73,7 @@ private:
             // Every capacity-feasible assignment is checked, even if it contains
             // colleague rejections. Fresh Matching avoids cached-score reuse.
             Matching candidate(assignment, firms);
-            if (!candidate.is_universal_replacement_stable(
+            if (!candidate.is_weakly_stable(
                     profile.worker_prefs, profile.firm_prefs, profile.colleague_prefs, config.capacities)) return;
             ++stable[matched];
             if (!witness[matched]) witness[matched] = assignment;

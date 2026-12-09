@@ -11,8 +11,8 @@ TEST(ManualAddTest, AddPreferences) {
         {0, 1}
     };
     vector<vector<int>> firm_pref = {
-        {0, 1},
-        {1, 0}
+        {0, 1, 2},
+        {1, 0, 2}
     };
     vector<vector<int>> agent_col_pref = {
         {0, 1, 1},

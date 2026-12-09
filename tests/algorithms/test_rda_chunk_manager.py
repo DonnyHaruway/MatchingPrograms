@@ -13,7 +13,7 @@ import time
 import unittest
 
 
-EXPERIMENT = Path(__file__).resolve().parents[2] / "experiments/universal_replacement"
+EXPERIMENT = Path(__file__).resolve().parents[2] / "experiments/weak_stability"
 sys.path.insert(0, str(EXPERIMENT))
 import manage_rda_exhaustive as manager
 import run_rda_stability_exhaustive as runner
@@ -67,7 +67,7 @@ class ChunkManager(unittest.TestCase):
         subprocess.run(args, check=True, capture_output=True, text=True, timeout=60)
 
     def compare_outputs(self, expected, actual, profiles=False):
-        for name in ("summary.csv", "profile_classes.csv", "leaf_patterns.csv", "examples.jsonl"):
+        for name in ("summary.csv", "profile_classes.csv", "leaf_patterns.csv", "returned_patterns.csv", "examples.jsonl"):
             self.assertEqual((expected / name).read_bytes(), (actual / name).read_bytes(), name)
         if profiles:
             self.assertEqual((expected / "profiles.csv").read_bytes(), (actual / "profiles.csv").read_bytes())

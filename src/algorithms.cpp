@@ -41,14 +41,14 @@ std::size_t record_search_node(
 )
 {
     const auto id = tree.nodes.size();
-    const bool original_stable = matching.is_universal_replacement_stable(
+    const bool original_stable = matching.is_weakly_stable(
         agents, original_firms, colleagues, capacities);
-    const bool reduced_stable = matching.is_universal_replacement_stable(
+    const bool reduced_stable = matching.is_weakly_stable(
         agents, current_firms, colleagues, capacities);
-    auto blockers = matching.universal_replacement_blocking_pairs(
+    auto blockers = matching.weakly_blocking_pairs(
         agents, original_firms, colleagues, capacities);
     tree.nodes.push_back({std::move(matching), conflicts, deletions,
-                          original_stable, reduced_stable, std::move(blockers)});
+                          original_stable, reduced_stable, std::move(blockers), {}});
     if (conflicts.empty()) tree.leaves.push_back(id);
     return id;
 }
@@ -70,23 +70,45 @@ DASearchTree recursive_DA(
         const auto conflicts = find_colleague_conflicts(matching.get_firm_matchs(), colleagues);
         const auto node = record_search_node(tree, std::move(matching), conflicts, deletions,
                                              capacities, agents, firms, current_firms, colleagues);
+        if (conflicts.empty()) tree.nodes[node].returned_leaves.push_back(node);
         for (std::size_t pair = 0; pair < conflicts.size(); ++pair) {
             const auto conflict = conflicts[pair];
             for (int removed : {conflict.left, conflict.right}) {
                 const auto branch = tree.branches.size();
-                tree.branches.push_back({node, std::nullopt, pair, removed});
-                const int previous = current_firms[conflict.firm][removed];
-                current_firms[conflict.firm][removed] = -INF;
+                tree.branches.push_back({node, std::nullopt, pair, removed, {}, {}});
+                const auto previous = current_firms[conflict.firm];
+                // Drop places this worker immediately below the outside option,
+                // preserving every other worker's relative order (outside score 0).
+                for (auto &score : current_firms[conflict.firm])
+                    if (score < 0 && score > -INF) --score;
+                current_firms[conflict.firm][removed] = -1;
                 deletions.push_back({conflict.firm, removed});
                 const auto child = visit();
                 tree.branches[branch].to = child;
+                const int partner = removed == conflict.left ? conflict.right : conflict.left;
+                // Filter the child's RETURN set, not its DA output or raw leaves.
+                for (auto leaf : tree.nodes[child].returned_leaves) {
+                    const auto &assignment = tree.nodes[leaf].matching.get_agent_matchs();
+                    const int destination = assignment[removed];
+                    const bool improved = (destination == UNMATCHED ? 0 : agents[removed][destination])
+                        > agents[removed][conflict.firm];
+                    if (improved || assignment[partner] == conflict.firm) {
+                        tree.nodes[node].returned_leaves.push_back(leaf);
+                        tree.branches[branch].accepted_leaves.push_back(leaf);
+                    } else tree.branches[branch].rejected_leaves.push_back(leaf);
+                }
                 deletions.pop_back();
-                current_firms[conflict.firm][removed] = previous;
+                current_firms[conflict.firm] = previous;
             }
         }
         return node;
     };
     visit();
+    tree.returned_leaves = tree.nodes[0].returned_leaves;
+    std::set<std::vector<int>> distinct;
+    for (auto leaf : tree.returned_leaves)
+        if (distinct.insert(tree.nodes[leaf].matching.get_agent_matchs()).second)
+            tree.outputs.push_back(leaf);
     return tree;
 }
 
@@ -173,7 +195,7 @@ Matching iterated_DA(
             for (std::size_t pair = 0; pair < conflicts.size(); ++pair) {
                 for (int candidate : {conflicts[pair].left, conflicts[pair].right}) {
                     if (pair == index && candidate == removed) pending_branch = trace->branches.size();
-                    trace->branches.push_back({node, std::nullopt, pair, candidate});
+                    trace->branches.push_back({node, std::nullopt, pair, candidate, {}, {}});
                 }
             }
             deletions.push_back({conflict.firm, removed});
@@ -405,8 +427,8 @@ Matching doctor_proposing_DA_algorithm(
         next_idx[agent]++;
 
         // Sorted preferences: no remaining firm is acceptable to this agent.
-        if (agent_prefs[agent][firm] < 0) continue;
-        if (firm_capacities[firm] <= 0 || firm_prefs[firm][agent] < 0) {
+        if (agent_prefs[agent][firm] <= 0) continue;
+        if (firm_capacities[firm] <= 0 || firm_prefs[firm][agent] <= 0) {
             free_agents.push(agent);
             continue;
         }
@@ -478,8 +500,8 @@ Matching firm_proposing_DA_algorithm(
             next_idx[firm]++;
 
             // これ以降も負のスコアなので、この企業の提案を終了
-            if (firm_prefs[firm][agent] < 0) break;
-            if (agent_prefs[agent][firm] < 0) continue;
+            if (firm_prefs[firm][agent] <= 0) break;
+            if (agent_prefs[agent][firm] <= 0) continue;
 
             int old_firm = agent_match[agent];
             if (old_firm != UNMATCHED) {
@@ -694,13 +716,13 @@ Matching modified_firm_proposing_DA_algorithm(
             if (next_idx[firm] == n_agents) continue;
 
             const int candidate = firm_order[firm][next_idx[firm]++];
-            if (firm_prefs[firm][candidate] < 0) {
+            if (firm_prefs[firm][candidate] <= 0) {
                 // The remaining candidates are also unacceptable to this firm.
                 next_idx[firm] = n_agents;
                 continue;
             }
             made_proposal = true;
-            if (agent_prefs[candidate][firm] < 0) continue;
+            if (agent_prefs[candidate][firm] <= 0) continue;
 
             const int current_offer = next_agent_match[candidate];
             if (current_offer == UNMATCHED
@@ -767,12 +789,12 @@ Matching modified_worker_proposing_DA_algorithm(
             if (next_idx[worker] == n_firms) continue;
 
             const int firm = worker_order[worker][next_idx[worker]++];
-            if (agent_prefs[worker][firm] < 0) {
+            if (agent_prefs[worker][firm] <= 0) {
                 next_idx[worker] = n_firms;
                 continue;
             }
             made_proposal = true;
-            if (firm_prefs[firm][worker] < 0) continue;
+            if (firm_prefs[firm][worker] <= 0) continue;
             candidates[firm].push_back(worker);
         }
         if (!made_proposal) break;

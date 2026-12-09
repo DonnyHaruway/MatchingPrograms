@@ -119,8 +119,8 @@ TEST(IteratedDAComparison, IndependentlyCountsBothStabilityPredicates)
     stats.add({{0, 1, 2}, 42, 0, true, true, 0});
     stats.add({{UNMATCHED, UNMATCHED, UNMATCHED}, 42, 3, false, false, 0});
     EXPECT_EQ(stats.profiles, 4);
+    EXPECT_EQ(stats.stable, 2);
     EXPECT_EQ(stats.weakly_stable, 2);
-    EXPECT_EQ(stats.universal_replacement_stable, 2);
     EXPECT_EQ(stats.both_stable, 1);
     EXPECT_EQ(stats.matched_workers, 6);
     EXPECT_EQ(stats.initial_conflict_pairs, 6);
@@ -142,24 +142,24 @@ TEST(IteratedDAComparison, EvaluatesSixAlgorithmsReproduciblyOnOriginalPreferenc
             const auto &outcome = outcomes[index];
             EXPECT_EQ(outcome.agent_match, repeated[index].agent_match);
             EXPECT_EQ(outcome.algorithm_seed, repeated[index].algorithm_seed);
+            EXPECT_EQ(outcome.stable, repeated[index].stable);
             EXPECT_EQ(outcome.weakly_stable, repeated[index].weakly_stable);
-            EXPECT_EQ(outcome.universal_replacement_stable, repeated[index].universal_replacement_stable);
             std::vector<std::set<int>> firms(N_FIRMS);
             for (int worker = 0; worker < N_WORKERS; ++worker) {
                 if (outcome.agent_match[worker] != UNMATCHED) firms[outcome.agent_match[worker]].insert(worker);
             }
             auto reconstructed = Matching::from_firm_assignment(firms, N_WORKERS);
             EXPECT_EQ(count_matching_conflicts(reconstructed, instance.colleague_prefs), 0);
+            EXPECT_EQ(outcome.stable, reconstructed.is_stable(
+                instance.worker_prefs, instance.firm_prefs, instance.colleague_prefs, config.capacities));
             EXPECT_EQ(outcome.weakly_stable, reconstructed.is_weakly_stable(
                 instance.worker_prefs, instance.firm_prefs, instance.colleague_prefs, config.capacities));
-            EXPECT_EQ(outcome.universal_replacement_stable, reconstructed.is_universal_replacement_stable(
-                instance.worker_prefs, instance.firm_prefs, instance.colleague_prefs, config.capacities));
             if (k == 0) {
+                EXPECT_TRUE(outcome.stable);
                 EXPECT_TRUE(outcome.weakly_stable);
-                EXPECT_TRUE(outcome.universal_replacement_stable);
                 EXPECT_EQ(outcome.initial_conflict_pairs, 0);
             }
-            if (k == 28) EXPECT_TRUE(outcome.universal_replacement_stable);
+            if (k == 28) EXPECT_TRUE(outcome.weakly_stable);
         }
         // All policies share the first DA result and the seed on a proposing side.
         for (int offset : {0, 3}) {
@@ -194,10 +194,10 @@ TEST_F(IteratedDAComparisonFiles, WritesPerProfileResultsAndCorrectAggregateDeno
         ASSERT_EQ(per_k.size(), 6);
         for (const auto &stats : per_k) {
             EXPECT_EQ(stats.profiles, 12);
+            EXPECT_LE(stats.stable, stats.profiles);
             EXPECT_LE(stats.weakly_stable, stats.profiles);
-            EXPECT_LE(stats.universal_replacement_stable, stats.profiles);
+            EXPECT_LE(stats.both_stable, stats.stable);
             EXPECT_LE(stats.both_stable, stats.weakly_stable);
-            EXPECT_LE(stats.both_stable, stats.universal_replacement_stable);
         }
     }
     std::ifstream combined(directory / "summary.csv");

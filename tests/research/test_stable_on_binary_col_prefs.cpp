@@ -99,10 +99,10 @@ static void run_exhaustive_check(int n_agents, int n_firms, const vector<int> &c
     long long total = (long long)all_agent_prefs.size()
                     * all_firm_prefs.size()
                     * col_pref_all.size();
-    long long cnt_no_weakly_stable = 0;
+    long long cnt_no_stable = 0;
     int n_ap = (int)all_agent_prefs.size();
 
-    #pragma omp parallel for reduction(+:cnt_no_weakly_stable) schedule(dynamic)
+    #pragma omp parallel for reduction(+:cnt_no_stable) schedule(dynamic)
     for (int ai = 0; ai < n_ap; ai++) {
         const auto &agent_prefs = all_agent_prefs[ai];
         for (const auto &firm_prefs : all_firm_prefs) {
@@ -114,10 +114,10 @@ static void run_exhaustive_check(int n_agents, int n_firms, const vector<int> &c
                 ms.set_firm_capacities(capacities);
 
                 if (!stable_matching_exists(ms, capacities)) {
-                    cnt_no_weakly_stable++;
+                    cnt_no_stable++;
                     #pragma omp critical
                     {
-                        cout << "=== weakly stable matching does NOT exist ===" << endl;
+                        cout << "=== ordinary strongly_stable matching does NOT exist ===" << endl;
                         ms.print_prefs();
                         cout << endl;
                     }
@@ -126,17 +126,17 @@ static void run_exhaustive_check(int n_agents, int n_firms, const vector<int> &c
         }
     }
 
-    cout << "no stable: " << cnt_no_weakly_stable << " / " << total << endl;
+    cout << "no ordinary strongly_stable: " << cnt_no_stable << " / " << total << endl;
 }
 
 // =====================================================================
 // TEST ケース
 // =====================================================================
 
-TEST(Research, WeaklyStable)
+TEST(Research, StableExhaustive)
 {
     auto start = chrono::steady_clock::now();
-    run_exhaustive_check(4, 2, {3, 1});
+    run_exhaustive_check(4, 2, {1, 3});
     auto end = chrono::steady_clock::now();
     double elapsed = chrono::duration<double>(end - start).count();
     cout << "elapsed: " << elapsed << " s" << endl;

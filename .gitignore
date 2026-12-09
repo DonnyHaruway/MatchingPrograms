@@ -31,7 +31,7 @@ results/
 .DS_Store
 
 # Local build binaries
-/experiments/weak_stable/check_counter_example
-/experiments/weak_stable/check_weak_blocking_pairs
-/experiments/weak_stable/simple_match_algorithm
-/experiments/weak_stable/tmp_test
+/experiments/stability/check_counter_example
+/experiments/stability/check_blocking_pairs
+/experiments/stability/simple_match_algorithm
+/experiments/stability/tmp_test

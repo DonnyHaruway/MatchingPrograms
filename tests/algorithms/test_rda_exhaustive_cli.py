@@ -10,7 +10,7 @@ import tempfile
 import unittest
 
 
-EXPERIMENT = Path(__file__).resolve().parents[2] / "experiments" / "universal_replacement"
+EXPERIMENT = Path(__file__).resolve().parents[2] / "experiments" / "weak_stability"
 SPEC = importlib.util.spec_from_file_location("merge_rda_exhaustive", EXPERIMENT / "merge_rda_exhaustive.py")
 MERGER = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(MERGER)
@@ -95,9 +95,9 @@ class RDAExhaustiveCLI(unittest.TestCase):
         self.assertEqual(int(rows[0]["leaves"]), 3)
         self.assertEqual(int(rows[0]["stable_leaves"]), 2)
         example = json.loads((replay / "examples.jsonl").read_text())
-        self.assertTrue(example["stable_witness"]["original_ur_stable"])
-        self.assertFalse(example["unstable_witness"]["original_ur_stable"])
-        self.assertTrue(example["unstable_witness"]["blocking_pairs"])
+        self.assertTrue(example["stable_witness"]["original_weakly_stable"])
+        self.assertFalse(example["unstable_witness"]["original_weakly_stable"])
+        self.assertTrue(example["unstable_witness"]["weakly_blocking_pairs"])
         tail = self.run_range("tail", workers=4, start=1194393599, count=1, profiles=True)
         self.assertFalse(MERGER.read_json(tail / "completion.json")["whole_domain_complete"])
         with self.assertRaisesRegex(ValueError, "overlap"):

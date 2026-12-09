@@ -38,6 +38,7 @@ add_executable(
 )
 target_link_libraries(simulate_matching_stability PRIVATE stability_simulation_common)
 
+if(BUILD_TESTING)
 add_executable(
     test_stability_simulation_common
     test_simulation_common.cpp
@@ -48,6 +49,8 @@ add_test(
     NAME stability_simulation_common
     COMMAND test_stability_simulation_common
 )
+
+endif()
 
 add_library(iterated_da_comparison STATIC iterated_da_comparison.cpp)
 target_link_libraries(iterated_da_comparison PUBLIC stability_simulation_common)
@@ -61,6 +64,9 @@ target_link_libraries(compare_iterated_da_5x8 PRIVATE iterated_da_comparison)
 add_executable(exhaustive_iterated_da_profile exhaustive_iterated_da_profile.cpp)
 target_link_libraries(exhaustive_iterated_da_profile PRIVATE iterated_da_comparison)
 
+if(BUILD_TESTING)
 add_executable(test_iterated_da_comparison test_iterated_da_comparison.cpp)
 target_link_libraries(test_iterated_da_comparison PRIVATE iterated_da_comparison gtest_main)
 gtest_discover_tests(test_iterated_da_comparison DISCOVERY_TIMEOUT 60)
+
+endif()

@@ -1,13 +1,13 @@
 # Matching stability simulation
 
 For the 5-firm / 8-worker comparison of all six iterated DA variants, with
-configurable exact colleague rejection-pair counts and weak/universal-replacement
-stability rates, see [iterated_da_comparison.md](iterated_da_comparison.md).
+configurable exact colleague rejection-pair counts and stable/weakly stable
+rates, see [iterated_da_comparison.md](iterated_da_comparison.md).
 
 This experiment evaluates `simple_match` (firm-proposing) and
 `doctor_dictator` (worker-proposing) on the same preference profile. Every
-capacity-feasible matching is also evaluated with both `Matching::is_stable`
-and `Matching::is_weakly_stable`, regardless of either algorithm's result.
+capacity-feasible matching is also evaluated with both `Matching::is_strongly_stable`
+and `Matching::is_stable`, regardless of either algorithm's result.
 
 ## Build and run
 
@@ -103,7 +103,7 @@ program checks at startup that the enumerator returns exactly 19 candidates for
 2x3 or 456 for 3x5. It then evaluates both stability predicates for every
 candidate; it does not stop after finding a witness.
 
-`stable_witness` and `weakly_stable_witness` are the first matching found in
+`strongly_stable_witness` and `stable_witness` are the first matching found in
 that deterministic enumeration order. They prove existence; they are not an
 optimization result.
 
@@ -129,10 +129,10 @@ A matching is encoded as:
 {"firms":[[0,2],[1]],"unmatched":[]}
 ```
 
-The program never collapses stability and weak stability into an exclusive
-label. In particular, every `is_stable=true && is_weakly_stable=false` result
+The program never collapses strong stability and stability into an exclusive
+label. In particular, every `is_strongly_stable=true && is_stable=false` result
 is retained, counted, and makes the instance interesting. The following five
-categories are computed separately for stability and weak stability and are
+categories are computed separately for strong stability and stability and are
 checked to sum to all profiles: `both_success`, `simple_only`, `doctor_only`,
 `both_missed`, and `no_solution`. A zero conditional-rate denominator is shown
 as `N/A` in `summary.txt` and as `nan` in CSV.
@@ -148,7 +148,4 @@ Generated output and build artifacts are ignored by the repository's existing
 - `doctor_dictator` uses a randomized worker priority. The normal unseeded API
   still uses `std::random_device`; only this experiment invokes the seeded
   overload.
-- The stability predicates are the repository's existing definitions. In
-  particular, weak blocking at a full firm uses its existing worst-incumbent
-  replacement rule. Any unexpected relationship between the two predicates is
-  reported rather than normalized away.
+- The predicates follow the thesis definitions in [thesis_alignment.md](../../documents/thesis_alignment.md). Strong stability allows a vacancy addition or exactly one incumbent replacement; stability replaces only the worst incumbent at full firms. Both require mutual acceptance of every current match. Colleague scores describe binary compatibility rather than utility bonuses.

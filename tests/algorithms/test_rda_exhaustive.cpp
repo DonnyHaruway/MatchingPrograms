@@ -1,5 +1,5 @@
 #include <gtest/gtest.h>
-#include "../../experiments/universal_replacement/rda_exhaustive.hpp"
+#include "../../experiments/weak_stability/rda_exhaustive.hpp"
 
 using namespace rda_exhaustive;
 
@@ -195,7 +195,7 @@ TEST(RDAExhaustive, InputIDsCoverEvery2x3ProfileAndForbiddenMaskWithoutCollision
     }
 }
 
-TEST(RDAExhaustive, AllBranchesAndOriginalURStabilityAgreeWithIndependentReference)
+TEST(RDAExhaustive, AllBranchesAndOriginalWeakStabilityAgreeWithIndependentReference)
 {
     Count total_nontrivial = 0, unstable = 0;
     for (int n : {3, 4}) {
@@ -213,7 +213,7 @@ TEST(RDAExhaustive, AllBranchesAndOriginalURStabilityAgreeWithIndependentReferen
             std::multiset<std::vector<int>> leaves;
             for (const auto leaf : tree.leaves) {
                 auto assignment = tree.nodes[leaf].matching.get_agent_matchs();
-                assignment.push_back(tree.nodes[leaf].original_ur_stable ? 1 : 0);
+                assignment.push_back(tree.nodes[leaf].original_weakly_stable ? 1 : 0);
                 leaves.insert(std::move(assignment));
             }
             EXPECT_EQ(summary.nodes, reference.nodes);

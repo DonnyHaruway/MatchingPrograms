@@ -33,5 +33,10 @@ foreach(TEST_SRC ${TEST_SOURCES})
     )
 
     target_link_libraries(${TEST_NAME} gtest_main gmock)
-    gtest_discover_tests(${TEST_NAME} DISCOVERY_TIMEOUT 60)
+    if(TEST_SRC MATCHES "/research/test_.*_on_binary_col_prefs.cpp$")
+        # Research-scale exhaustive simulations are opt-in, not routine unit checks.
+        gtest_discover_tests(${TEST_NAME} DISCOVERY_TIMEOUT 60 PROPERTIES LABELS exhaustive)
+    else()
+        gtest_discover_tests(${TEST_NAME} DISCOVERY_TIMEOUT 60)
+    endif()
 endforeach()

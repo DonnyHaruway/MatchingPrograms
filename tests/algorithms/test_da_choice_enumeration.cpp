@@ -1,10 +1,10 @@
 #include <gtest/gtest.h>
 #include "algorithms.hpp"
-#include "../../experiments/universal_replacement/choice_search.hpp"
-#include "../../experiments/universal_replacement/problem_5x8.hpp"
+#include "../../experiments/weak_stability/choice_search.hpp"
+#include "../../experiments/weak_stability/problem_5x8.hpp"
 
 using namespace std;
-using namespace universal_replacement_experiment;
+using namespace weak_stability_experiment;
 
 TEST(DAChoiceEnumeration, EnumeratesPairOrdersAndSkipsResolvedPairs)
 {
@@ -58,7 +58,7 @@ TEST(DAChoiceEnumeration, ScreenshotWithVacancyBlockingHasOnlyFirmStablePaths)
             },
             [&](uint64_t, Matching &matching, const vector<ChoiceDecision> &) {
                 outcomes.insert(matching.get_agent_matchs());
-                if (matching.is_universal_replacement_stable(problem.agent_prefs, problem.firm_prefs,
+                if (matching.is_weakly_stable(problem.agent_prefs, problem.firm_prefs,
                                                              problem.colleague_prefs, problem.capacities)) {
                     ++stable_paths;
                     stable_outcomes.insert(matching.get_agent_matchs());
@@ -74,7 +74,7 @@ TEST(DAChoiceEnumeration, ScreenshotWithVacancyBlockingHasOnlyFirmStablePaths)
     }
 }
 
-TEST(DAChoiceEnumeration, IteratedDoctorScreenshotHasNoUniversalStablePath)
+TEST(DAChoiceEnumeration, IteratedDoctorScreenshotHasNoWeaklyStablePath)
 {
     const auto problem = screenshot_problem_5x8();
     set<vector<int>> outcomes;
@@ -90,9 +90,9 @@ TEST(DAChoiceEnumeration, IteratedDoctorScreenshotHasNoUniversalStablePath)
             outcomes.insert(matching.get_agent_matchs());
             EXPECT_TRUE(matching.is_individually_rational(
                 problem.agent_prefs, problem.firm_prefs, problem.colleague_prefs));
-            stable_paths += matching.is_universal_replacement_stable(
+            stable_paths += matching.is_weakly_stable(
                 problem.agent_prefs, problem.firm_prefs, problem.colleague_prefs, problem.capacities);
-            const auto blockers = matching.universal_replacement_blocking_pairs(
+            const auto blockers = matching.weakly_blocking_pairs(
                 problem.agent_prefs, problem.firm_prefs, problem.colleague_prefs, problem.capacities);
             ASSERT_EQ(blockers.size(), 1u);
             observed_blockers.insert(blockers.front());
@@ -116,7 +116,7 @@ TEST(DAChoiceEnumeration, IteratedDoctorScreenshotHasNoUniversalStablePath)
     EXPECT_EQ(observed_blockers, (set<pair<int, int>>{{1, 0}, {3, 2}, {1, 1}, {5, 0}}));
 }
 
-TEST(DAChoiceEnumeration, IteratedFirmScreenshotIsUniversalStableOnEveryPath)
+TEST(DAChoiceEnumeration, IteratedFirmScreenshotIsWeaklyStableOnEveryPath)
 {
     const auto problem = screenshot_problem_5x8();
     set<vector<int>> outcomes;
@@ -132,9 +132,9 @@ TEST(DAChoiceEnumeration, IteratedFirmScreenshotIsUniversalStableOnEveryPath)
             outcomes.insert(assignment);
             EXPECT_TRUE(matching.is_individually_rational(
                 problem.agent_prefs, problem.firm_prefs, problem.colleague_prefs));
-            stable_paths += matching.is_universal_replacement_stable(
+            stable_paths += matching.is_weakly_stable(
                 problem.agent_prefs, problem.firm_prefs, problem.colleague_prefs, problem.capacities);
-            EXPECT_TRUE(matching.universal_replacement_blocking_pairs(
+            EXPECT_TRUE(matching.weakly_blocking_pairs(
                 problem.agent_prefs, problem.firm_prefs, problem.colleague_prefs, problem.capacities).empty());
             fully_matched_paths += find(assignment.begin(), assignment.end(), MatchingTypes::UNMATCHED) == assignment.end();
             for (size_t index = 0; index < decisions.size(); ++index) {

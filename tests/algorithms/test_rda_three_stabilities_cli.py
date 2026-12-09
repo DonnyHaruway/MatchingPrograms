@@ -17,7 +17,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 SPEC = importlib.util.spec_from_file_location(
-    "three_stabilities", ROOT / "experiments/universal_replacement/run_rda_stability_exhaustive.py")
+    "three_stabilities", ROOT / "experiments/weak_stability/run_rda_stability_exhaustive.py")
 DRIVER = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(DRIVER)
 BINARY = None
@@ -29,7 +29,7 @@ def read_csv(directory, name):
 
 
 def flags(problem, assignment):
-    """Independent reference for the existing additive, binary-colleague definitions."""
+    """Independent reference for the thesis ordinal, binary-colleague definitions."""
     n, m = len(problem["capacities"]), len(assignment)
     ap, fp, cp = (problem[key] for key in ("agent_prefs", "firm_prefs", "colleague_prefs"))
     teams = [[w for w, f in enumerate(assignment) if f == firm] for firm in range(n)]
@@ -40,8 +40,7 @@ def flags(problem, assignment):
            for f, team in enumerate(teams)):
         return [False] * 3
     current = [0 if f == -1 else ap[w][f] for w, f in enumerate(assignment)]
-    scores = [sum(fp[f][w] for w in team) for f, team in enumerate(teams)]
-    if min(current) < 0 or min(scores) < 0:
+    if any(f != -1 and (ap[w][f] <= 0 or fp[f][w] <= 0) for w, f in enumerate(assignment)):
         return [False] * 3
     answer = [True] * 3
     for firm, team in enumerate(teams):
@@ -60,11 +59,11 @@ def flags(problem, assignment):
                     if all(compatible([w for w in team if w != removed] + [worker])
                            for removed in team):
                         answer[0] = False
-            for size in range(min(capacity, len(team) + 1)):
-                for retained in itertools.combinations(team, size):
-                    after = list(retained) + [worker]
-                    if compatible(after) and sum(fp[firm][w] for w in after) > scores[firm]:
-                        answer[2] = False
+            if len(team) < capacity and fp[firm][worker] > 0 and compatible(team + [worker]):
+                answer[2] = False
+            if any(fp[firm][worker] > fp[firm][removed]
+                   and compatible([w for w in team if w != removed] + [worker]) for removed in team):
+                answer[2] = False
     return answer
 
 
@@ -105,13 +104,22 @@ def reference(problem):
                      if problem["colleague_prefs"][a][b] == -DRIVER.INF]
         if not conflicts:
             leaves.append(tuple(assignment))
+            return [tuple(assignment)]
+        returned = []
         for f, a, b in conflicts:
             for removed in (a, b):
                 previous = current[f][removed]
                 current[f][removed] = -DRIVER.INF
-                visit(depth + 1)
+                child_results = visit(depth + 1)
+                partner = b if removed == a else a
+                for candidate in child_results:
+                    destination = candidate[removed]
+                    score = 0 if destination == -1 else problem["agent_prefs"][removed][destination]
+                    if score > problem["agent_prefs"][removed][f] or candidate[partner] == f:
+                        returned.append(candidate)
                 current[f][removed] = previous
-    visit(0)
+        return returned
+    returned = visit(0)
     existence_counts = [0] * 3
     candidates = 0
     for assignment in itertools.product(range(-1, n), repeat=m):
@@ -125,13 +133,32 @@ def reference(problem):
         patterns[sum(int(v) << d for d, v in enumerate(flags(problem, assignment)))] += 1
     for assignment in set(leaves):
         distinct_patterns[sum(int(v) << d for d, v in enumerate(flags(problem, assignment)))] += 1
-    return dict(nodes=nodes, branches=nodes - 1, leaves=len(leaves),
+    returned_patterns, distinct_returned_patterns = [0] * 8, [0] * 8
+    returned_stable_paths, distinct_returned_stable_matchings = [0] * 3, [0] * 3
+    for assignment in returned:
+        values = flags(problem, assignment)
+        returned_patterns[sum(int(v) << d for d, v in enumerate(values))] += 1
+        for d, v in enumerate(values): returned_stable_paths[d] += v
+    for assignment in set(returned):
+        values = flags(problem, assignment)
+        distinct_returned_patterns[sum(int(v) << d for d, v in enumerate(values))] += 1
+        for d, v in enumerate(values): distinct_returned_stable_matchings[d] += v
+    return dict(returned_paths=len(returned), returned_matchings=len(set(returned)),
+                returned_patterns=returned_patterns, distinct_returned_patterns=distinct_returned_patterns,
+                returned_stable_paths=returned_stable_paths,
+                distinct_returned_stable_matchings=distinct_returned_stable_matchings,
+                nodes=nodes, branches=nodes - 1, leaves=len(leaves),
                 distinct_matchings=len(set(leaves)), max_deletions=max_depth,
                 stable_solution_counts=existence_counts, assignment_candidates=candidates,
                 leaf_patterns=patterns, distinct_patterns=distinct_patterns)
 
 
 class ThreeStabilities(unittest.TestCase):
+    def test_empty_return_is_distinct_from_nonempty_unstable_and_all_stable(self):
+        self.assertEqual(DRIVER.classify(dict(returned_paths=0, returned_stable_paths=[0, 0, 0])), [3, 3, 3])
+        self.assertEqual(DRIVER.classify(dict(returned_paths=2, returned_stable_paths=[2, 1, 0])), [2, 1, 0])
+        self.assertEqual(DRIVER.CATEGORIES[3], "empty")
+
     def setUp(self):
         self.temporary = tempfile.TemporaryDirectory(prefix="rda-three-test-")
         self.addCleanup(self.temporary.cleanup)
@@ -230,6 +257,22 @@ class ThreeStabilities(unittest.TestCase):
                             self.assertEqual(step["child_assignment"],
                                              [f + 1 for f in reference_da(problem, current)])
                         self.assertEqual(assignment, reference_da(problem, current))
+                        survives = True
+                        for step in reversed(leaf["path"]):
+                            worker, firm = step["removed_worker"] - 1, step["firm"] - 1
+                            partner = next(w - 1 for w in step["forbidden_pair"] if w != step["removed_worker"])
+                            score = 0 if assignment[worker] == -1 else problem["agent_prefs"][worker][assignment[worker]]
+                            improved = score > problem["agent_prefs"][worker][firm]
+                            retained = assignment[partner] == firm
+                            self.assertEqual(step["worker_improved"], improved)
+                            self.assertEqual(step["partner_retained"], retained)
+                            self.assertEqual(step["considered_at_parent"], survives)
+                            survives = survives and (improved or retained)
+                            self.assertEqual(step["accepted_at_parent"], survives)
+                        self.assertEqual(leaf["returned"], survives)
+                        values = flags(problem, assignment)
+                        self.assertTrue(not values[2] or values[1])
+                        self.assertTrue(not values[1] or values[0])
             finally:
                 engine.close()
 
@@ -243,7 +286,7 @@ class ThreeStabilities(unittest.TestCase):
             stream.write("uncommitted,garbage\n")
         (resumed / "summary.csv").write_text("stale summary")
         self.command("--resume", resumed)
-        for name in ("summary.csv", "profile_classes.csv", "leaf_patterns.csv", "profiles.csv", "examples.jsonl"):
+        for name in ("summary.csv", "profile_classes.csv", "leaf_patterns.csv", "returned_patterns.csv", "profiles.csv", "examples.jsonl"):
             self.assertEqual((whole / name).read_bytes(), (resumed / name).read_bytes(), name)
         completion = json.loads((resumed / "completion.json").read_text())
         self.assertTrue(completion["complete"])
@@ -255,7 +298,7 @@ class ThreeStabilities(unittest.TestCase):
         for row in summary:
             self.assertEqual(int(row["inputs"]), int(row["stable_exists"]) + int(row["stable_not_exists"]))
             self.assertEqual(int(row["inputs"]), sum(int(row[name]) for name in
-                                                     ("rda_all_stable", "rda_mixed", "rda_none_stable")))
+                                                     ("rda_all_stable", "rda_mixed", "rda_none_stable", "rda_empty")))
         profiles = read_csv(whole, "profiles.csv")
         self.assertEqual(len(profiles), 648)
         self.assertEqual([int(row["instance_id"]) for row in profiles], list(range(648)))

@@ -1,5 +1,5 @@
 #include <gtest/gtest.h>
-#include "../../experiments/universal_replacement/rda_batch.hpp"
+#include "../../experiments/weak_stability/rda_batch.hpp"
 
 using namespace rda_batch;
 
@@ -42,7 +42,7 @@ TEST(RDABatch, GeneratorPreservesExactPairsLengthsAndPairedDomains)
 
 TEST(RDABatch, ScreenshotSummaryDistinguishesBothProposingSides)
 {
-    const auto problem = universal_replacement_experiment::screenshot_problem_5x8();
+    const auto problem = weak_stability_experiment::screenshot_problem_5x8();
     for (bool firm : {true, false}) {
         const auto run = firm ? recursive_firm_proposing_DA_algorithm : recursive_doctor_proposing_DA_algorithm;
         const auto tree = run(8, 5, problem.capacities, problem.agent_prefs, problem.firm_prefs, problem.colleague_prefs);
@@ -83,8 +83,8 @@ TEST(RDABatch, MixedCategoryAndTrivialRootAreNotConflated)
 {
     Problem problem;
     problem.capacities = {2, 1};
-    problem.agent_prefs = universal_replacement_experiment::ranking_scores({{2, 1}, {1}, {1}, {1, 2}}, 2);
-    problem.firm_prefs = universal_replacement_experiment::ranking_scores({{1, 2, 3, 4}, {4, 1}}, 4);
+    problem.agent_prefs = weak_stability_experiment::ranking_scores({{2, 1}, {1}, {1}, {1, 2}}, 2);
+    problem.firm_prefs = weak_stability_experiment::ranking_scores({{1, 2, 3, 4}, {4, 1}}, 4);
     problem.colleague_prefs.assign(4, std::vector<int>(4, 0));
     problem.colleague_prefs[0][1] = problem.colleague_prefs[0][2] = -MatchingTypes::INF;
     auto tree = recursive_firm_proposing_DA_algorithm(4, 2, problem.capacities,

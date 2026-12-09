@@ -42,45 +42,14 @@ class Matching
             const std::vector<std::vector<int>> &agent_col_prefs
         );
 
-        std::vector<std::pair<int,int>> blocking_pairs(
-            const std::vector<std::vector<int>> &agent_prefs,
-            const std::vector<std::vector<int>> &firm_prefs,
-            const std::vector<std::vector<int>> &agent_col_prefs,
-            const std::vector<int> &firm_capacities
-        );
-
-        /// @brief return matching is stable (satify there is no type1 blocking pair and type2' blocking pair) or not
-        /// @param agent_prefs 
-        /// @param firm_prefs 
-        /// @param agent_col_prefs 
-        /// @param firm_capacities 
-        /// @return boolean
-        bool is_stable(
-            const std::vector<std::vector<int>> &agent_prefs,
-            const std::vector<std::vector<int>> &firm_prefs,
-            const std::vector<std::vector<int>> &agent_col_prefs,
-            const std::vector<int> &firm_capacities
-        );
-
-        /// @brief return weakly blocking pairs 
-        /// @param agent_prefs 
-        /// @param firm_prefs 
-        /// @param agent_col_prefs 
-        /// @param firm_capacities 
-        /// @return std::vector<(agent, firm)>
+        /// @brief Vacancy addition; at full firms every single replacement must be feasible. Returns (worker, firm) pairs with zero-based IDs.
         std::vector<std::pair<int,int>> weakly_blocking_pairs(
             const std::vector<std::vector<int>> &agent_prefs,
             const std::vector<std::vector<int>> &firm_prefs,
             const std::vector<std::vector<int>> &agent_col_prefs,
             const std::vector<int> &firm_capacities
         );
-
-        /// @brief return matching is weakly stable (satify there is no weakly blocking pair) or not
-        /// @param agent_prefs 
-        /// @param firm_prefs 
-        /// @param agent_col_prefs 
-        /// @param firm_capacities 
-        /// @return boolean
+        /// @brief Feasible, individually rational, and no weak blocking pair.
         bool is_weakly_stable(
             const std::vector<std::vector<int>> &agent_prefs,
             const std::vector<std::vector<int>> &firm_prefs,
@@ -88,22 +57,30 @@ class Matching
             const std::vector<int> &firm_capacities
         );
 
-        /// @brief Return (agent, firm) universal-replacement blocking pairs.
-        /// The agent must strictly prefer its firm score to the current firm's (unmatched = 0).
-        /// With a vacancy, adding the agent must strictly improve the firm's score
-        /// (agent score > 0 in the firm's preferences) and leave no colleague rejection.
-        /// At a full firm, the firm must prefer the agent to at least one incumbent,
-        /// and replacing EVERY incumbent must leave no colleague rejection in either direction.
-        /// Intended for binary colleague preferences; includes vacancy-addition blocking.
-        std::vector<std::pair<int,int>> universal_replacement_blocking_pairs(
+        /// @brief Vacancy addition; at full firms replace only the worst incumbent. Returns (worker, firm) pairs with zero-based IDs.
+        std::vector<std::pair<int,int>> blocking_pairs(
+            const std::vector<std::vector<int>> &agent_prefs,
+            const std::vector<std::vector<int>> &firm_prefs,
+            const std::vector<std::vector<int>> &agent_col_prefs,
+            const std::vector<int> &firm_capacities
+        );
+        /// @brief Feasible, individually rational, and no ordinary blocking pair.
+        bool is_stable(
             const std::vector<std::vector<int>> &agent_prefs,
             const std::vector<std::vector<int>> &firm_prefs,
             const std::vector<std::vector<int>> &agent_col_prefs,
             const std::vector<int> &firm_capacities
         );
 
-        /// @brief Feasible, individually rational, and without universal-replacement blocking pairs.
-        bool is_universal_replacement_stable(
+        /// @brief Vacancy addition or replacement of exactly one incumbent. Returns (worker, firm) pairs with zero-based IDs.
+        std::vector<std::pair<int,int>> strongly_blocking_pairs(
+            const std::vector<std::vector<int>> &agent_prefs,
+            const std::vector<std::vector<int>> &firm_prefs,
+            const std::vector<std::vector<int>> &agent_col_prefs,
+            const std::vector<int> &firm_capacities
+        );
+        /// @brief Feasible, individually rational, and no strong blocking pair.
+        bool is_strongly_stable(
             const std::vector<std::vector<int>> &agent_prefs,
             const std::vector<std::vector<int>> &firm_prefs,
             const std::vector<std::vector<int>> &agent_col_prefs,

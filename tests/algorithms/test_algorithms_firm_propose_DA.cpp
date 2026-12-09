@@ -18,7 +18,7 @@ TEST(Algorithms, FirmProposeDAFirmOptimal)
 
     EXPECT_EQ(m.get_agent_matchs(), (vector<int>{1, 0}));
     EXPECT_EQ(ms.run_algorithm("doctor_propose_DA").get_agent_matchs(), (vector<int>{0, 1}));
-    EXPECT_TRUE(m.is_stable(agent_prefs, firm_prefs, agent_col_prefs, capacities));
+    EXPECT_TRUE(m.is_strongly_stable(agent_prefs, firm_prefs, agent_col_prefs, capacities));
     EXPECT_EQ(m.get_firm_scores(), (vector<int>{2, 2}));
 }
 
@@ -32,7 +32,7 @@ TEST(Algorithms, FirmProposeDARefillsVacancy)
 
     EXPECT_EQ(m.get_agent_matchs(), (vector<int>{1, 0, 0}));
     EXPECT_EQ(m.get_firm_matchs(), (vector<set<int>>{{1, 2}, {0}}));
-    EXPECT_TRUE(m.is_stable(agent_prefs, firm_prefs, vector<vector<int>>(3, vector<int>(3, 0)), capacities));
+    EXPECT_TRUE(m.is_strongly_stable(agent_prefs, firm_prefs, vector<vector<int>>(3, vector<int>(3, 0)), capacities));
 }
 
 TEST(Algorithms, FirmProposeDARejectsNegativePreferences)
@@ -42,7 +42,7 @@ TEST(Algorithms, FirmProposeDARejectsNegativePreferences)
 
     Matching m = firm_proposing_DA_algorithm(4, 2, {2, 1}, agent_prefs, firm_prefs);
 
-    EXPECT_EQ(m.get_agent_matchs(), (vector<int>{UNMATCHED, 0, UNMATCHED, 0}));
+    EXPECT_EQ(m.get_agent_matchs(), (vector<int>{UNMATCHED, UNMATCHED, UNMATCHED, 0}));
     EXPECT_TRUE(m.is_individually_rational(agent_prefs, firm_prefs, vector<vector<int>>(4, vector<int>(4, 0))));
 }
 
@@ -67,11 +67,11 @@ TEST(Algorithms, FirmProposeDATiesKeepCurrentFirm)
     EXPECT_EQ(m.get_agent_matchs(), (vector<int>{0, 1, UNMATCHED}));
 }
 
-TEST(Algorithms, FirmProposeDAAcceptsZeroScores)
+TEST(Algorithms, FirmProposeDARejectsZeroScores)
 {
     Matching m = firm_proposing_DA_algorithm(1, 1, {1}, {{0}}, {{0}});
 
-    EXPECT_EQ(m.get_agent_matchs(), (vector<int>{0}));
+    EXPECT_EQ(m.get_agent_matchs(), (vector<int>{UNMATCHED}));
 }
 
 TEST(Algorithms, FirmProposeDAEmptyMarket)
@@ -108,7 +108,7 @@ TEST(Algorithms, FirmProposeDAStabilityWithNumericPreferences)
         for (int &capacity : capacities) capacity = capacity_dist(rng);
 
         Matching m = firm_proposing_DA_algorithm(n_agents, n_firms, capacities, agent_prefs, firm_prefs);
-        EXPECT_TRUE(m.is_stable(agent_prefs, firm_prefs, agent_col_prefs, capacities));
+        EXPECT_TRUE(m.is_strongly_stable(agent_prefs, firm_prefs, agent_col_prefs, capacities));
         for (int firm = 0; firm < n_firms; ++firm) {
             EXPECT_LE((int)m.get_firm_matchs()[firm].size(), capacities[firm]);
         }
@@ -124,10 +124,10 @@ TEST(Algorithms, FirmProposeDAOptimalAmongAllStableMatchings)
         const vector<int> capacities = {(int)(seed % 3), 1, 2};
         ms.set_firm_capacities(capacities);
         Matching m = ms.run_algorithm("firm_propose_DA");
-        ASSERT_TRUE(m.is_stable(ms.get_agent_prefs(), ms.get_firm_prefs(), ms.get_agent_col_prefs(), capacities));
+        ASSERT_TRUE(m.is_strongly_stable(ms.get_agent_prefs(), ms.get_firm_prefs(), ms.get_agent_col_prefs(), capacities));
 
         for (auto &candidate : ms.make_all_matchings()) {
-            if (!candidate.is_stable(ms.get_agent_prefs(), ms.get_firm_prefs(), ms.get_agent_col_prefs(), capacities)) continue;
+            if (!candidate.is_strongly_stable(ms.get_agent_prefs(), ms.get_firm_prefs(), ms.get_agent_col_prefs(), capacities)) continue;
             for (int firm = 0; firm < 3; ++firm) {
                 EXPECT_GE(m.get_firm_scores()[firm], candidate.get_firm_scores()[firm]);
             }

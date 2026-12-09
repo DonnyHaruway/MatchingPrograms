@@ -1,11 +1,11 @@
 #include <gtest/gtest.h>
 #include "MatchingSystem.hpp"
-#include "../../experiments/universal_replacement/choice_search.hpp"
-#include "../../experiments/universal_replacement/problem_5x8.hpp"
+#include "../../experiments/weak_stability/choice_search.hpp"
+#include "../../experiments/weak_stability/problem_5x8.hpp"
 
 using namespace std;
 using namespace MatchingTypes;
-using namespace universal_replacement_experiment;
+using namespace weak_stability_experiment;
 
 class RecursiveDA : public testing::TestWithParam<bool> {
 protected:
@@ -25,7 +25,7 @@ TEST_P(RecursiveDA, NoConflictsUsesCorrectProposingSideAndReturnsTheRoot)
     EXPECT_EQ(tree.leaves, (vector<size_t>{0}));
     EXPECT_EQ(tree.nodes[0].matching.get_agent_matchs(),
               GetParam() ? (vector<int>{1, 0}) : (vector<int>{0, 1}));
-    EXPECT_TRUE(tree.nodes[0].original_ur_stable);
+    EXPECT_TRUE(tree.nodes[0].original_weakly_stable);
 }
 
 TEST_P(RecursiveDA, OverlappingConflictsKeepDuplicateBranchesAndRestoreSiblings)
@@ -88,8 +88,8 @@ TEST_P(RecursiveDA, ScreenshotMatchesEveryExistingReplayPathIncludingDeletionOrd
                 EXPECT_EQ(leaf.deletions[i].worker,
                           decision.selected == 0 ? conflict.left : conflict.right);
             }
-            EXPECT_TRUE(leaf.reduced_ur_stable);
-            stable_paths += leaf.original_ur_stable;
+            EXPECT_TRUE(leaf.reduced_weakly_stable);
+            stable_paths += leaf.original_weakly_stable;
             for (const auto &blocker : leaf.original_blocking_pairs) {
                 EXPECT_TRUE(any_of(leaf.deletions.begin(), leaf.deletions.end(),
                     [&](const DADeletion &d) { return d.worker == blocker.first && d.firm == blocker.second; }));
@@ -174,4 +174,54 @@ TEST(RecursiveDAExample, ReproducesTheUsersFirstBranchAndContinuesAllOtherBranch
     EXPECT_EQ(tree.branches[0].removed_worker, 0);
     EXPECT_EQ(tree.nodes[*tree.branches[0].to].matching.get_agent_matchs(), (vector<int>{-1, 0, 0, 1}));
     EXPECT_EQ(tree.leaves.size(), 3u);
+}
+
+TEST(ThesisRDA, WorkerProposingFourBySevenFailureRetainsOnlyAtIntermediateCalls)
+{
+    const auto workers = ranking_scores({{1,3,2}, {2,1,3}, {3,2,1}, {2,3,4}, {1,3}, {3,2,1,4}, {2,1,3,4}}, 4);
+    const auto firms = ranking_scores({{2,6,7,1,5,3}, {3,1,6,2,7,4}, {7,4,2,5,1,3,6}, {6,7,4}}, 7);
+    Rankings colleagues(7, vector<int>(7, 0));
+    for (auto [a, b] : vector<pair<int,int>>{{2,3}, {2,6}, {3,5}, {4,5}, {5,7}})
+        colleagues[a-1][b-1] = colleagues[b-1][a-1] = -INF;
+    const auto tree = recursive_doctor_proposing_DA_algorithm(7, 4, {2,2,2,2}, workers, firms, colleagues);
+    ASSERT_EQ(tree.nodes.size(), 7u);
+    EXPECT_EQ(tree.leaves, (vector<size_t>{1,3,5,6}));
+    EXPECT_EQ(tree.nodes[4].returned_leaves, (vector<size_t>{6}));
+    EXPECT_EQ(tree.nodes[2].returned_leaves, (vector<size_t>{6}));
+    EXPECT_TRUE(tree.returned_leaves.empty());
+    EXPECT_TRUE(tree.outputs.empty());
+    for (auto leaf : tree.leaves) EXPECT_FALSE(tree.nodes[leaf].original_weakly_stable);
+    auto witness = Matching::from_firm_assignment({{5,6}, {0,2}, {1,3}, {}}, 7);
+    EXPECT_TRUE(witness.is_weakly_stable(workers, firms, colleagues, {2,2,2,2}));
+    const auto firm_tree = recursive_firm_proposing_DA_algorithm(7, 4, {2,2,2,2}, workers, firms, colleagues);
+    for (auto leaf : firm_tree.outputs) EXPECT_TRUE(firm_tree.nodes[leaf].original_weakly_stable);
+}
+
+TEST_P(RecursiveDA, ReturnValueIsASetButRawPathsArePreserved)
+{
+    const auto tree = run({3}, {{1}, {1}, {1}}, {{3,2,1}}, {{0,-INF,-INF}, {-INF,0,0}, {-INF,0,0}});
+    EXPECT_GT(tree.returned_leaves.size(), tree.outputs.size());
+    set<vector<int>> assignments;
+    for (auto leaf : tree.outputs) {
+        EXPECT_TRUE(assignments.insert(tree.nodes[leaf].matching.get_agent_matchs()).second);
+        EXPECT_TRUE(tree.nodes[leaf].original_weakly_stable);
+    }
+    EXPECT_FALSE(tree.outputs.empty());
+}
+
+TEST(ThesisRDA, WorkersOwnImprovementCanRetainACandidateWithoutItsPartner)
+{
+    const Rankings workers = {{2,1,3}, {1,3,2}, {1,3,2}, {2,3,1}, {3,2,1}};
+    const Rankings firms = {{2,5,3,1,4}, {1,2,4,3,5}, {1,3,5,2,4}};
+    const Rankings colleagues = {{0,-INF,0,-INF,-INF}, {-INF,0,-INF,0,0},
+        {0,-INF,0,0,-INF}, {-INF,0,0,0,0}, {-INF,0,-INF,0,0}};
+    const auto tree = recursive_doctor_proposing_DA_algorithm(5,3,{2,2,1},workers,firms,colleagues);
+    ASSERT_GT(tree.nodes.size(), 8u);
+    const auto &assignment = tree.nodes[8].matching.get_agent_matchs();
+    // At node 2, drop worker 3 from firm 0. Worker 0, its partner, leaves firm 0.
+    ASSERT_NE(assignment[3], UNMATCHED);
+    EXPECT_GT(workers[3][assignment[3]], workers[3][0]);
+    EXPECT_NE(assignment[0], 0);
+    EXPECT_NE(find(tree.nodes[2].returned_leaves.begin(), tree.nodes[2].returned_leaves.end(), 8),
+              tree.nodes[2].returned_leaves.end());
 }

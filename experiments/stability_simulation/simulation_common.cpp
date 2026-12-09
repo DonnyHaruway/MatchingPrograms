@@ -34,17 +34,17 @@ struct MatchingRecord {
 
 struct AlgorithmResult {
     MatchingRecord matching;
+    bool is_strongly_stable = false;
     bool is_stable = false;
-    bool is_weakly_stable = false;
 };
 
 struct SearchResult {
     std::uint64_t checked_matching_count = 0;
+    std::uint64_t strongly_stable_matching_count = 0;
     std::uint64_t stable_matching_count = 0;
-    std::uint64_t weakly_stable_matching_count = 0;
+    std::optional<MatchingRecord> strongly_stable_witness;
     std::optional<MatchingRecord> stable_witness;
-    std::optional<MatchingRecord> weakly_stable_witness;
-    std::uint64_t stable_not_weakly_matching_count = 0;
+    std::uint64_t strongly_stable_not_stable_matching_count = 0;
 };
 
 struct CategoryCounts {
@@ -57,30 +57,30 @@ struct CategoryCounts {
 
 struct KStats {
     std::uint64_t problems = 0;
+    std::uint64_t strongly_stable_exists = 0;
     std::uint64_t stable_exists = 0;
-    std::uint64_t weakly_stable_exists = 0;
+    std::uint64_t simple_strongly_stable = 0;
+    std::uint64_t doctor_strongly_stable = 0;
     std::uint64_t simple_stable = 0;
     std::uint64_t doctor_stable = 0;
-    std::uint64_t simple_weakly_stable = 0;
-    std::uint64_t doctor_weakly_stable = 0;
 };
 
 struct Summary {
     std::uint64_t total = 0;
+    std::uint64_t strongly_stable_exists = 0;
     std::uint64_t stable_exists = 0;
-    std::uint64_t weakly_stable_exists = 0;
+    std::uint64_t simple_strongly_stable = 0;
+    std::uint64_t doctor_strongly_stable = 0;
     std::uint64_t simple_stable = 0;
     std::uint64_t doctor_stable = 0;
-    std::uint64_t simple_weakly_stable = 0;
-    std::uint64_t doctor_weakly_stable = 0;
     std::uint64_t warning_instances = 0;
-    std::uint64_t stable_not_weakly_candidate_count = 0;
-    std::uint64_t simple_stable_not_weakly = 0;
-    std::uint64_t doctor_stable_not_weakly = 0;
+    std::uint64_t strongly_stable_not_stable_candidate_count = 0;
+    std::uint64_t simple_strongly_stable_not_stable = 0;
+    std::uint64_t doctor_strongly_stable_not_stable = 0;
+    CategoryCounts strongly_stable_categories;
     CategoryCounts stable_categories;
-    CategoryCounts weak_categories;
+    std::map<std::uint64_t, std::uint64_t> strongly_stable_count_distribution;
     std::map<std::uint64_t, std::uint64_t> stable_count_distribution;
-    std::map<std::uint64_t, std::uint64_t> weak_count_distribution;
     std::map<int, KStats> by_rejection_count;
     double elapsed_seconds = 0.0;
 };
@@ -171,9 +171,9 @@ MatchingRecord matching_record(const Matching &matching)
     return record;
 }
 
-bool evaluate_stable(Matching &matching, const Instance &instance, const CaseSpec &spec)
+bool evaluate_strongly_stable(Matching &matching, const Instance &instance, const CaseSpec &spec)
 {
-    return matching.is_stable(
+    return matching.is_strongly_stable(
         instance.worker_prefs,
         instance.firm_prefs,
         instance.colleague_prefs,
@@ -181,13 +181,13 @@ bool evaluate_stable(Matching &matching, const Instance &instance, const CaseSpe
     );
 }
 
-bool evaluate_weakly_stable(
+bool evaluate_stable(
     Matching &matching,
     const Instance &instance,
     const CaseSpec &spec
 )
 {
-    return matching.is_weakly_stable(
+    return matching.is_stable(
         instance.worker_prefs,
         instance.firm_prefs,
         instance.colleague_prefs,
@@ -205,21 +205,21 @@ SearchResult exhaustive_search(
     for (const auto &assignment : assignments) {
         // A new object is required for every profile because Matching caches scores.
         Matching candidate = matching_from_assignment(assignment, spec.n_firms);
+        const bool strongly_stable = evaluate_strongly_stable(candidate, instance, spec);
         const bool stable = evaluate_stable(candidate, instance, spec);
-        const bool weakly_stable = evaluate_weakly_stable(candidate, instance, spec);
         ++result.checked_matching_count;
+        if (strongly_stable) {
+            ++result.strongly_stable_matching_count;
+            if (!result.strongly_stable_witness) result.strongly_stable_witness = matching_record(candidate);
+        }
         if (stable) {
             ++result.stable_matching_count;
-            if (!result.stable_witness) result.stable_witness = matching_record(candidate);
-        }
-        if (weakly_stable) {
-            ++result.weakly_stable_matching_count;
-            if (!result.weakly_stable_witness) {
-                result.weakly_stable_witness = matching_record(candidate);
+            if (!result.stable_witness) {
+                result.stable_witness = matching_record(candidate);
             }
         }
-        if (stable && !weakly_stable) {
-            ++result.stable_not_weakly_matching_count;
+        if (strongly_stable && !stable) {
+            ++result.strongly_stable_not_stable_matching_count;
         }
     }
     return result;
@@ -233,8 +233,8 @@ AlgorithmResult evaluate_algorithm(
 {
     AlgorithmResult result;
     result.matching = matching_record(matching);
+    result.is_strongly_stable = evaluate_strongly_stable(matching, instance, spec);
     result.is_stable = evaluate_stable(matching, instance, spec);
-    result.is_weakly_stable = evaluate_weakly_stable(matching, instance, spec);
     return result;
 }
 
@@ -313,10 +313,10 @@ void json_algorithm(std::ostream &out, const AlgorithmResult &result)
 {
     out << "{\"matching\":";
     json_matching(out, result.matching);
+    out << ",\"is_strongly_stable\":";
+    json_bool(out, result.is_strongly_stable);
     out << ",\"is_stable\":";
     json_bool(out, result.is_stable);
-    out << ",\"is_weakly_stable\":";
-    json_bool(out, result.is_weakly_stable);
     out << '}';
 }
 
@@ -375,24 +375,24 @@ void write_instance_json(
     json_algorithm(out, doctor);
     out << ",\"full_search\":{\"checked_matching_count\":"
         << search.checked_matching_count
-        << ",\"stable_matching_count\":" << search.stable_matching_count
-        << ",\"weakly_stable_matching_count\":"
-        << search.weakly_stable_matching_count
-        << ",\"stable_exists\":";
+        << ",\"strongly_stable_matching_count\":" << search.strongly_stable_matching_count
+        << ",\"stable_matching_count\":"
+        << search.stable_matching_count
+        << ",\"strongly_stable_exists\":";
+    json_bool(out, search.strongly_stable_matching_count > 0);
+    out << ",\"stable_exists\":";
     json_bool(out, search.stable_matching_count > 0);
-    out << ",\"weakly_stable_exists\":";
-    json_bool(out, search.weakly_stable_matching_count > 0);
-    out << ",\"stable_witness\":";
-    if (search.stable_witness) json_matching(out, *search.stable_witness);
+    out << ",\"strongly_stable_witness\":";
+    if (search.strongly_stable_witness) json_matching(out, *search.strongly_stable_witness);
     else out << "null";
-    out << ",\"weakly_stable_witness\":";
-    if (search.weakly_stable_witness) {
-        json_matching(out, *search.weakly_stable_witness);
+    out << ",\"stable_witness\":";
+    if (search.stable_witness) {
+        json_matching(out, *search.stable_witness);
     } else {
         out << "null";
     }
-    out << ",\"stable_not_weakly_matching_count\":"
-        << search.stable_not_weakly_matching_count << '}';
+    out << ",\"strongly_stable_not_stable_matching_count\":"
+        << search.strongly_stable_not_stable_matching_count << '}';
 
     out << ",\"consistency_warnings\":[";
     bool first_warning = true;
@@ -402,14 +402,14 @@ void write_instance_json(
         json_string(out, name);
         first_warning = false;
     };
-    warning("simple_stable_without_weakly_stable",
-        simple.is_stable && !simple.is_weakly_stable);
-    warning("doctor_stable_without_weakly_stable",
-        doctor.is_stable && !doctor.is_weakly_stable);
-    warning("enumerated_stable_without_weakly_stable",
-        search.stable_not_weakly_matching_count > 0);
-    warning("stable_exists_without_weakly_stable_exists",
-        search.stable_matching_count > 0 && search.weakly_stable_matching_count == 0);
+    warning("simple_strongly_stable_without_stable",
+        simple.is_strongly_stable && !simple.is_stable);
+    warning("doctor_strongly_stable_without_stable",
+        doctor.is_strongly_stable && !doctor.is_stable);
+    warning("enumerated_strongly_stable_without_stable",
+        search.strongly_stable_not_stable_matching_count > 0);
+    warning("strongly_stable_exists_without_stable_exists",
+        search.strongly_stable_matching_count > 0 && search.stable_matching_count == 0);
     out << ']';
 
     if (reasons) {
@@ -450,33 +450,33 @@ std::vector<std::string> interesting_reasons(
 )
 {
     std::vector<std::string> reasons;
+    const bool strongly_stable_exists = search.strongly_stable_matching_count > 0;
     const bool stable_exists = search.stable_matching_count > 0;
-    const bool weak_exists = search.weakly_stable_matching_count > 0;
+    if (strongly_stable_exists && !simple.is_strongly_stable) {
+        reasons.push_back("simple_missed_existing_strongly_stable");
+    }
+    if (strongly_stable_exists && !doctor.is_strongly_stable) {
+        reasons.push_back("doctor_missed_existing_strongly_stable");
+    }
     if (stable_exists && !simple.is_stable) {
         reasons.push_back("simple_missed_existing_stable");
     }
     if (stable_exists && !doctor.is_stable) {
         reasons.push_back("doctor_missed_existing_stable");
     }
-    if (weak_exists && !simple.is_weakly_stable) {
-        reasons.push_back("simple_missed_existing_weakly_stable");
-    }
-    if (weak_exists && !doctor.is_weakly_stable) {
-        reasons.push_back("doctor_missed_existing_weakly_stable");
-    }
+    if (!strongly_stable_exists) reasons.push_back("no_strongly_stable_matching");
     if (!stable_exists) reasons.push_back("no_stable_matching");
-    if (!weak_exists) reasons.push_back("no_weakly_stable_matching");
-    if (simple.is_stable && !simple.is_weakly_stable) {
-        reasons.push_back("simple_stable_without_weakly_stable");
+    if (simple.is_strongly_stable && !simple.is_stable) {
+        reasons.push_back("simple_strongly_stable_without_stable");
     }
-    if (doctor.is_stable && !doctor.is_weakly_stable) {
-        reasons.push_back("doctor_stable_without_weakly_stable");
+    if (doctor.is_strongly_stable && !doctor.is_stable) {
+        reasons.push_back("doctor_strongly_stable_without_stable");
     }
-    if (search.stable_not_weakly_matching_count > 0) {
-        reasons.push_back("enumerated_stable_without_weakly_stable");
+    if (search.strongly_stable_not_stable_matching_count > 0) {
+        reasons.push_back("enumerated_strongly_stable_without_stable");
     }
-    if (stable_exists && !weak_exists) {
-        reasons.push_back("stable_exists_without_weakly_stable_exists");
+    if (strongly_stable_exists && !stable_exists) {
+        reasons.push_back("strongly_stable_exists_without_stable_exists");
     }
     return reasons;
 }
@@ -490,42 +490,42 @@ void update_summary(
     bool warning_instance
 )
 {
+    const bool strongly_stable_exists = search.strongly_stable_matching_count > 0;
     const bool stable_exists = search.stable_matching_count > 0;
-    const bool weak_exists = search.weakly_stable_matching_count > 0;
     ++summary.total;
+    summary.strongly_stable_exists += strongly_stable_exists;
     summary.stable_exists += stable_exists;
-    summary.weakly_stable_exists += weak_exists;
+    summary.simple_strongly_stable += simple.is_strongly_stable;
+    summary.doctor_strongly_stable += doctor.is_strongly_stable;
     summary.simple_stable += simple.is_stable;
     summary.doctor_stable += doctor.is_stable;
-    summary.simple_weakly_stable += simple.is_weakly_stable;
-    summary.doctor_weakly_stable += doctor.is_weakly_stable;
     summary.warning_instances += warning_instance;
-    summary.stable_not_weakly_candidate_count +=
-        search.stable_not_weakly_matching_count;
-    summary.simple_stable_not_weakly +=
-        simple.is_stable && !simple.is_weakly_stable;
-    summary.doctor_stable_not_weakly +=
-        doctor.is_stable && !doctor.is_weakly_stable;
+    summary.strongly_stable_not_stable_candidate_count +=
+        search.strongly_stable_not_stable_matching_count;
+    summary.simple_strongly_stable_not_stable +=
+        simple.is_strongly_stable && !simple.is_stable;
+    summary.doctor_strongly_stable_not_stable +=
+        doctor.is_strongly_stable && !doctor.is_stable;
 
     update_categories(
-        summary.stable_categories, stable_exists, simple.is_stable, doctor.is_stable);
+        summary.strongly_stable_categories, strongly_stable_exists, simple.is_strongly_stable, doctor.is_strongly_stable);
     update_categories(
-        summary.weak_categories,
-        weak_exists,
-        simple.is_weakly_stable,
-        doctor.is_weakly_stable
+        summary.stable_categories,
+        stable_exists,
+        simple.is_stable,
+        doctor.is_stable
     );
+    ++summary.strongly_stable_count_distribution[search.strongly_stable_matching_count];
     ++summary.stable_count_distribution[search.stable_matching_count];
-    ++summary.weak_count_distribution[search.weakly_stable_matching_count];
 
     auto &by_k = summary.by_rejection_count[rejections];
     ++by_k.problems;
+    by_k.strongly_stable_exists += strongly_stable_exists;
     by_k.stable_exists += stable_exists;
-    by_k.weakly_stable_exists += weak_exists;
+    by_k.simple_strongly_stable += simple.is_strongly_stable;
+    by_k.doctor_strongly_stable += doctor.is_strongly_stable;
     by_k.simple_stable += simple.is_stable;
     by_k.doctor_stable += doctor.is_stable;
-    by_k.simple_weakly_stable += simple.is_weakly_stable;
-    by_k.doctor_weakly_stable += doctor.is_weakly_stable;
 }
 
 double rate(std::uint64_t numerator, std::uint64_t denominator)
@@ -550,13 +550,13 @@ std::uint64_t category_total(const CategoryCounts &categories)
 
 void validate_summary(const Summary &summary)
 {
-    if (summary.stable_exists != summary.total - summary.stable_categories.no_solution
-        || summary.weakly_stable_exists
-            != summary.total - summary.weak_categories.no_solution) {
+    if (summary.strongly_stable_exists != summary.total - summary.strongly_stable_categories.no_solution
+        || summary.stable_exists
+            != summary.total - summary.stable_categories.no_solution) {
         throw std::logic_error("existence counts and no_solution categories disagree");
     }
-    if (category_total(summary.stable_categories) != summary.total
-        || category_total(summary.weak_categories) != summary.total) {
+    if (category_total(summary.strongly_stable_categories) != summary.total
+        || category_total(summary.stable_categories) != summary.total) {
         throw std::logic_error("category counts do not sum to total problems");
     }
 }
@@ -615,72 +615,72 @@ void write_summary_txt(
     out << "\nmatching_candidates_per_problem: " << spec.expected_matching_count
         << "\nproblems: " << summary.total << "\n\n";
 
-    out << "Existence\n  stable_exists: ";
+    out << "Existence\n  strongly_stable_exists: ";
+    write_rate(out, summary.strongly_stable_exists, summary.total);
+    out << "\n  strongly_stable_exists=false: " << summary.total - summary.strongly_stable_exists
+        << "\n  stable_exists: ";
     write_rate(out, summary.stable_exists, summary.total);
-    out << "\n  stable_exists=false: " << summary.total - summary.stable_exists
-        << "\n  weakly_stable_exists: ";
-    write_rate(out, summary.weakly_stable_exists, summary.total);
-    out << "\n  weakly_stable_exists=false: "
-        << summary.total - summary.weakly_stable_exists << "\n\n";
+    out << "\n  stable_exists=false: "
+        << summary.total - summary.stable_exists << "\n\n";
 
     out << "Algorithm output rates (denominator: all problems)\n"
-        << "  simple stable: ";
+        << "  simple strongly_stable: ";
+    write_rate(out, summary.simple_strongly_stable, summary.total);
+    out << "\n  doctor strongly_stable: ";
+    write_rate(out, summary.doctor_strongly_stable, summary.total);
+    out << "\n  simple stable: ";
     write_rate(out, summary.simple_stable, summary.total);
     out << "\n  doctor stable: ";
     write_rate(out, summary.doctor_stable, summary.total);
-    out << "\n  simple weakly stable: ";
-    write_rate(out, summary.simple_weakly_stable, summary.total);
-    out << "\n  doctor weakly stable: ";
-    write_rate(out, summary.doctor_weakly_stable, summary.total);
     out << "\n\nAlgorithm conditional derivation rates (denominator: problems with a solution)\n"
-        << "  simple stable: ";
+        << "  simple strongly_stable: ";
+    write_rate(out, summary.simple_strongly_stable, summary.strongly_stable_exists);
+    out << "\n  doctor strongly_stable: ";
+    write_rate(out, summary.doctor_strongly_stable, summary.strongly_stable_exists);
+    out << "\n  simple stable: ";
     write_rate(out, summary.simple_stable, summary.stable_exists);
     out << "\n  doctor stable: ";
     write_rate(out, summary.doctor_stable, summary.stable_exists);
-    out << "\n  simple weakly stable: ";
-    write_rate(out, summary.simple_weakly_stable, summary.weakly_stable_exists);
-    out << "\n  doctor weakly stable: ";
-    write_rate(out, summary.doctor_weakly_stable, summary.weakly_stable_exists);
     out << "\n\nMissed existing solutions\n"
+        << "  simple_missed_existing_strongly_stable: "
+        << summary.strongly_stable_exists - summary.simple_strongly_stable << '\n'
+        << "  doctor_missed_existing_strongly_stable: "
+        << summary.strongly_stable_exists - summary.doctor_strongly_stable << '\n'
         << "  simple_missed_existing_stable: "
         << summary.stable_exists - summary.simple_stable << '\n'
         << "  doctor_missed_existing_stable: "
-        << summary.stable_exists - summary.doctor_stable << '\n'
-        << "  simple_missed_existing_weakly_stable: "
-        << summary.weakly_stable_exists - summary.simple_weakly_stable << '\n'
-        << "  doctor_missed_existing_weakly_stable: "
-        << summary.weakly_stable_exists - summary.doctor_weakly_stable
+        << summary.stable_exists - summary.doctor_stable
         << "\n\n";
 
+    write_category_summary(out, "Strongly stable", summary.strongly_stable_categories);
     write_category_summary(out, "Stable", summary.stable_categories);
-    write_category_summary(out, "Weakly stable", summary.weak_categories);
 
     out << "Matching-count distributions (matching_count:problem_count)\n"
-        << "  stable: ";
+        << "  strongly_stable: ";
+    write_distribution(out, summary.strongly_stable_count_distribution);
+    out << "\n  stable: ";
     write_distribution(out, summary.stable_count_distribution);
-    out << "\n  weakly stable: ";
-    write_distribution(out, summary.weak_count_distribution);
     out << "\n\nBy directed colleague-rejection count K\n"
-        << "K problems stable_exists_rate weakly_exists_rate simple_stable_rate "
-           "doctor_stable_rate simple_weak_rate doctor_weak_rate\n";
+        << "K problems strongly_stable_exists_rate stable_exists_rate simple_strongly_stable_rate "
+           "doctor_strongly_stable_rate simple_stable_rate doctor_stable_rate\n";
     for (const auto &[k, stats] : summary.by_rejection_count) {
         out << k << ' ' << stats.problems << ' '
             << std::fixed << std::setprecision(6)
+            << rate(stats.strongly_stable_exists, stats.problems) << ' '
             << rate(stats.stable_exists, stats.problems) << ' '
-            << rate(stats.weakly_stable_exists, stats.problems) << ' '
+            << rate(stats.simple_strongly_stable, stats.problems) << ' '
+            << rate(stats.doctor_strongly_stable, stats.problems) << ' '
             << rate(stats.simple_stable, stats.problems) << ' '
-            << rate(stats.doctor_stable, stats.problems) << ' '
-            << rate(stats.simple_weakly_stable, stats.problems) << ' '
-            << rate(stats.doctor_weakly_stable, stats.problems) << '\n';
+            << rate(stats.doctor_stable, stats.problems) << '\n';
     }
     out << "\nConsistency warnings\n"
         << "  warning_instances: " << summary.warning_instances << '\n'
-        << "  enumerated stable=true and weakly_stable=false matchings: "
-        << summary.stable_not_weakly_candidate_count << '\n'
-        << "  simple stable=true and weakly_stable=false: "
-        << summary.simple_stable_not_weakly << '\n'
-        << "  doctor stable=true and weakly_stable=false: "
-        << summary.doctor_stable_not_weakly << '\n'
+        << "  enumerated strongly_stable=true and stable=false matchings: "
+        << summary.strongly_stable_not_stable_candidate_count << '\n'
+        << "  simple strongly_stable=true and stable=false: "
+        << summary.simple_strongly_stable_not_stable << '\n'
+        << "  doctor strongly_stable=true and stable=false: "
+        << summary.doctor_strongly_stable_not_stable << '\n'
         << "\nElapsed seconds: " << std::fixed << std::setprecision(6)
         << summary.elapsed_seconds << '\n';
 }
@@ -709,10 +709,10 @@ std::string k_stats_string(const Summary &summary)
     bool first = true;
     for (const auto &[k, stats] : summary.by_rejection_count) {
         if (!first) out << ';';
-        out << k << ':' << stats.problems << ':' << stats.stable_exists << ':'
-            << stats.weakly_stable_exists << ':' << stats.simple_stable << ':'
-            << stats.doctor_stable << ':' << stats.simple_weakly_stable << ':'
-            << stats.doctor_weakly_stable;
+        out << k << ':' << stats.problems << ':' << stats.strongly_stable_exists << ':'
+            << stats.stable_exists << ':' << stats.simple_strongly_stable << ':'
+            << stats.doctor_strongly_stable << ':' << stats.simple_stable << ':'
+            << stats.doctor_stable;
         first = false;
     }
     return out.str();
@@ -728,20 +728,20 @@ void write_summary_csv(
     std::ofstream out(path);
     if (!out) throw std::runtime_error("cannot open " + path.string());
     out << "case,mode,seed,n_firms,n_workers,capacities,problems,matching_candidates,"
-        << "stable_exists,stable_exists_rate,stable_exists_false,weakly_stable_exists,"
-        << "weakly_stable_exists_rate,weakly_stable_exists_false,"
-        << "simple_stable,simple_stable_rate,doctor_stable,doctor_stable_rate,"
-        << "simple_weakly_stable,simple_weakly_stable_rate,doctor_weakly_stable,"
-        << "doctor_weakly_stable_rate,simple_conditional_stable_rate,"
-        << "doctor_conditional_stable_rate,simple_conditional_weak_rate,"
-        << "doctor_conditional_weak_rate,simple_missed_existing_stable,"
-        << "doctor_missed_existing_stable,simple_missed_existing_weakly_stable,"
-        << "doctor_missed_existing_weakly_stable,stable_both_success,stable_simple_only,"
-        << "stable_doctor_only,stable_both_missed,stable_no_solution,weak_both_success,"
-        << "weak_simple_only,weak_doctor_only,weak_both_missed,weak_no_solution,"
-        << "warning_instances,stable_not_weakly_candidate_count,"
-        << "simple_stable_not_weakly,doctor_stable_not_weakly,stable_count_distribution,"
-        << "weak_count_distribution,k_stats,elapsed_seconds,firm_scores\n";
+        << "strongly_stable_exists,strongly_stable_exists_rate,strongly_stable_exists_false,stable_exists,"
+        << "stable_exists_rate,stable_exists_false,"
+        << "simple_strongly_stable,simple_strongly_stable_rate,doctor_strongly_stable,doctor_strongly_stable_rate,"
+        << "simple_stable,simple_stable_rate,doctor_stable,"
+        << "doctor_stable_rate,simple_conditional_strongly_stable_rate,"
+        << "doctor_conditional_strongly_stable_rate,simple_conditional_stable_rate,"
+        << "doctor_conditional_stable_rate,simple_missed_existing_strongly_stable,"
+        << "doctor_missed_existing_strongly_stable,simple_missed_existing_stable,"
+        << "doctor_missed_existing_stable,strongly_stable_both_success,strongly_stable_simple_only,"
+        << "strongly_stable_doctor_only,strongly_stable_both_missed,strongly_stable_no_solution,stable_both_success,"
+        << "stable_simple_only,stable_doctor_only,stable_both_missed,stable_no_solution,"
+        << "warning_instances,strongly_stable_not_stable_candidate_count,"
+        << "simple_strongly_stable_not_stable,doctor_strongly_stable_not_stable,strongly_stable_count_distribution,"
+        << "stable_count_distribution,k_stats,elapsed_seconds,firm_scores\n";
     out << spec.name << ',' << spec.mode << ',' << seed << ',' << spec.n_firms << ','
         << spec.n_workers << ',';
     std::ostringstream capacities;
@@ -751,42 +751,42 @@ void write_summary_csv(
     }
     csv_quote(out, capacities.str());
     out << ',' << summary.total << ',' << spec.expected_matching_count << ','
-        << summary.stable_exists << ',' << rate(summary.stable_exists, summary.total) << ','
+        << summary.strongly_stable_exists << ',' << rate(summary.strongly_stable_exists, summary.total) << ','
+        << summary.total - summary.strongly_stable_exists << ','
+        << summary.stable_exists << ','
+        << rate(summary.stable_exists, summary.total) << ','
         << summary.total - summary.stable_exists << ','
-        << summary.weakly_stable_exists << ','
-        << rate(summary.weakly_stable_exists, summary.total) << ','
-        << summary.total - summary.weakly_stable_exists << ','
-        << summary.simple_stable << ',' << rate(summary.simple_stable, summary.total) << ','
-        << summary.doctor_stable << ',' << rate(summary.doctor_stable, summary.total) << ','
-        << summary.simple_weakly_stable << ','
-        << rate(summary.simple_weakly_stable, summary.total) << ','
-        << summary.doctor_weakly_stable << ','
-        << rate(summary.doctor_weakly_stable, summary.total) << ','
+        << summary.simple_strongly_stable << ',' << rate(summary.simple_strongly_stable, summary.total) << ','
+        << summary.doctor_strongly_stable << ',' << rate(summary.doctor_strongly_stable, summary.total) << ','
+        << summary.simple_stable << ','
+        << rate(summary.simple_stable, summary.total) << ','
+        << summary.doctor_stable << ','
+        << rate(summary.doctor_stable, summary.total) << ','
+        << rate(summary.simple_strongly_stable, summary.strongly_stable_exists) << ','
+        << rate(summary.doctor_strongly_stable, summary.strongly_stable_exists) << ','
         << rate(summary.simple_stable, summary.stable_exists) << ','
         << rate(summary.doctor_stable, summary.stable_exists) << ','
-        << rate(summary.simple_weakly_stable, summary.weakly_stable_exists) << ','
-        << rate(summary.doctor_weakly_stable, summary.weakly_stable_exists) << ','
+        << summary.strongly_stable_exists - summary.simple_strongly_stable << ','
+        << summary.strongly_stable_exists - summary.doctor_strongly_stable << ','
         << summary.stable_exists - summary.simple_stable << ','
         << summary.stable_exists - summary.doctor_stable << ','
-        << summary.weakly_stable_exists - summary.simple_weakly_stable << ','
-        << summary.weakly_stable_exists - summary.doctor_weakly_stable << ','
+        << summary.strongly_stable_categories.both_success << ','
+        << summary.strongly_stable_categories.simple_only << ','
+        << summary.strongly_stable_categories.doctor_only << ','
+        << summary.strongly_stable_categories.both_missed << ','
+        << summary.strongly_stable_categories.no_solution << ','
         << summary.stable_categories.both_success << ','
         << summary.stable_categories.simple_only << ','
         << summary.stable_categories.doctor_only << ','
         << summary.stable_categories.both_missed << ','
         << summary.stable_categories.no_solution << ','
-        << summary.weak_categories.both_success << ','
-        << summary.weak_categories.simple_only << ','
-        << summary.weak_categories.doctor_only << ','
-        << summary.weak_categories.both_missed << ','
-        << summary.weak_categories.no_solution << ','
         << summary.warning_instances << ','
-        << summary.stable_not_weakly_candidate_count << ','
-        << summary.simple_stable_not_weakly << ','
-        << summary.doctor_stable_not_weakly << ',';
-    csv_quote(out, distribution_string(summary.stable_count_distribution));
+        << summary.strongly_stable_not_stable_candidate_count << ','
+        << summary.simple_strongly_stable_not_stable << ','
+        << summary.doctor_strongly_stable_not_stable << ',';
+    csv_quote(out, distribution_string(summary.strongly_stable_count_distribution));
     out << ',';
-    csv_quote(out, distribution_string(summary.weak_count_distribution));
+    csv_quote(out, distribution_string(summary.stable_count_distribution));
     out << ',';
     csv_quote(out, k_stats_string(summary));
     out << ',' << std::fixed << std::setprecision(6) << summary.elapsed_seconds << ','
@@ -1020,20 +1020,20 @@ void run_case(
         const SearchResult search = exhaustive_search(instance, spec, assignments);
 
         if (search.checked_matching_count != spec.expected_matching_count
-            || (search.stable_matching_count > 0) != search.stable_witness.has_value()
-            || (search.weakly_stable_matching_count > 0)
-                != search.weakly_stable_witness.has_value()) {
+            || (search.strongly_stable_matching_count > 0) != search.strongly_stable_witness.has_value()
+            || (search.stable_matching_count > 0)
+                != search.stable_witness.has_value()) {
             throw std::logic_error("per-instance exhaustive-search consistency failure");
         }
 
         const int rejections = rejection_count(instance);
         const auto reasons = interesting_reasons(simple, doctor, search);
         const bool warning_instance =
-            (simple.is_stable && !simple.is_weakly_stable)
-            || (doctor.is_stable && !doctor.is_weakly_stable)
-            || search.stable_not_weakly_matching_count > 0
-            || (search.stable_matching_count > 0
-                && search.weakly_stable_matching_count == 0);
+            (simple.is_strongly_stable && !simple.is_stable)
+            || (doctor.is_strongly_stable && !doctor.is_stable)
+            || search.strongly_stable_not_stable_matching_count > 0
+            || (search.strongly_stable_matching_count > 0
+                && search.stable_matching_count == 0);
         update_summary(
             summary, rejections, simple, doctor, search, warning_instance);
         write_instance_json(

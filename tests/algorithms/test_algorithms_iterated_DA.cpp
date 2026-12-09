@@ -144,9 +144,9 @@ TEST_P(IteratedDA, NegativePreferencesZeroCapacityAndZeroScores)
 {
     auto matching = run({0, 2}, {{2, 1}, {-1, 0}, {1, 1}}, {{3, 2, 1}, {2, 0, -1}},
                         vector<vector<int>>(3, vector<int>(3, 0)));
-    EXPECT_EQ(matching.get_agent_matchs(), (vector<int>{1, 1, UNMATCHED}));
+    EXPECT_EQ(matching.get_agent_matchs(), (vector<int>{1, UNMATCHED, UNMATCHED}));
     EXPECT_EQ(run({1}, {{-1}}, {{1}}, {{0}}).get_agent_matchs(), (vector<int>{UNMATCHED}));
-    EXPECT_EQ(run({1}, {{0}}, {{0}}, {{0}}).get_agent_matchs(), (vector<int>{0}));
+    EXPECT_EQ(run({1}, {{0}}, {{0}}, {{0}}).get_agent_matchs(), (vector<int>{UNMATCHED}));
 }
 
 TEST_P(IteratedDA, EmptyMarketsTerminate)

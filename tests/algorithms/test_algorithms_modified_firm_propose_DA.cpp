@@ -42,7 +42,7 @@ TEST(ModifiedFirmDA, RemovedWorkerCanJoinAnotherFirm)
         EXPECT_EQ(agents[2], 0);
         EXPECT_EQ(agents[0] + agents[1], 1);
         EXPECT_NE(agents[0], agents[1]);
-        EXPECT_TRUE(matching.is_universal_replacement_stable(
+        EXPECT_TRUE(matching.is_weakly_stable(
             agent_prefs, firm_prefs, col_prefs, {2, 1}));
     }
 }
@@ -79,7 +79,7 @@ TEST(ModifiedFirmDA, EitherDirectionOfColleagueRejectionIsInfeasible)
     }
 }
 
-TEST(ModifiedFirmDA, PermanentDeletionsCanLeaveUniversalBlockingPair)
+TEST(ModifiedFirmDA, PermanentDeletionsCanLeaveWeakBlockingPair)
 {
     const vector<vector<int>> agent_prefs(4, vector<int>{1});
     const vector<vector<int>> firm_prefs = {{4, 3, 2, 1}};
@@ -93,12 +93,12 @@ TEST(ModifiedFirmDA, PermanentDeletionsCanLeaveUniversalBlockingPair)
             4, 1, {2}, agent_prefs, firm_prefs, col_prefs, seed);
         if (matching.get_firm_matchs()[0] == set<int>{2, 3}) {
             saw_counterexample = true;
-            EXPECT_FALSE(matching.is_universal_replacement_stable(
+            EXPECT_FALSE(matching.is_weakly_stable(
                 agent_prefs, firm_prefs, col_prefs, {2}));
-            EXPECT_EQ(matching.universal_replacement_blocking_pairs(
+            EXPECT_EQ(matching.weakly_blocking_pairs(
                 agent_prefs, firm_prefs, col_prefs, {2}), (vector<pair<int, int>>{{0, 0}}));
         } else {
-            saw_stable |= matching.is_universal_replacement_stable(
+            saw_stable |= matching.is_weakly_stable(
                 agent_prefs, firm_prefs, col_prefs, {2});
         }
     }
@@ -139,12 +139,12 @@ TEST(ModifiedFirmDA, WithoutConflictsAgreesWithStandardDAForStrictPreferences)
     }
 }
 
-TEST(ModifiedFirmDA, RejectsNegativePreferencesAndAcceptsZero)
+TEST(ModifiedFirmDA, RejectsNegativePreferencesAndZero)
 {
     auto matching = modified_firm_proposing_DA_algorithm(
         3, 1, {3}, {{-1}, {0}, {1}}, {{3, 0, -1}},
         vector<vector<int>>(3, vector<int>(3, 0)), 42);
-    EXPECT_EQ(matching.get_agent_matchs(), (vector<int>{UNMATCHED, 0, UNMATCHED}));
+    EXPECT_EQ(matching.get_agent_matchs(), (vector<int>{UNMATCHED, UNMATCHED, UNMATCHED}));
 }
 
 TEST(ModifiedFirmDA, EmptyMarketsZeroCapacityAndExhaustedOffersTerminate)

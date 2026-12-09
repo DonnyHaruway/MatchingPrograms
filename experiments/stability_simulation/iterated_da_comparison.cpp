@@ -66,8 +66,8 @@ void csv_header(std::ostream &out, bool stratified)
 {
     out << "conflict_pairs,conflict_pair_density,algorithm,proposing_side,policy";
     if (stratified) out << ",initial_da_conflict_pairs";
-    out << ",profiles,weakly_stable_count,weakly_stable_rate,universal_replacement_stable_count,"
-        << "universal_replacement_stable_rate,both_stable_count,both_stable_rate,"
+    out << ",profiles,stable_count,stable_rate,weakly_stable_count,"
+        << "weakly_stable_rate,both_stable_count,both_stable_rate,"
         << "mean_matched_workers,mean_initial_da_conflict_pairs,algorithm_seconds,"
         << "seed,capacities,colleague_mode,firm_scores,vacancy_blocking\n";
 }
@@ -78,8 +78,8 @@ void csv_row(std::ostream &out, const Config &config, int k, const AlgorithmSpec
     out << std::setprecision(12) << k << ',' << rate(k, MAX_CONFLICT_PAIRS)
         << ',' << algorithm.name << ',' << algorithm.proposing_side << ',' << algorithm.policy;
     if (initial_count >= 0) out << ',' << initial_count;
-    out << ',' << stats.profiles << ',' << stats.weakly_stable << ',' << rate(stats.weakly_stable, stats.profiles)
-        << ',' << stats.universal_replacement_stable << ',' << rate(stats.universal_replacement_stable, stats.profiles)
+    out << ',' << stats.profiles << ',' << stats.stable << ',' << rate(stats.stable, stats.profiles)
+        << ',' << stats.weakly_stable << ',' << rate(stats.weakly_stable, stats.profiles)
         << ',' << stats.both_stable << ',' << rate(stats.both_stable, stats.profiles)
         << ',' << rate(stats.matched_workers, stats.profiles)
         << ',' << rate(stats.initial_conflict_pairs, stats.profiles)
@@ -110,8 +110,8 @@ void write_instance(std::ostream &out, const Config &config, int k, std::uint64_
         out << '"' << algorithms()[index].name << "\":{\"algorithm_seed\":" << result.algorithm_seed
             << ",\"initial_da_conflict_pairs\":" << result.initial_conflict_pairs << ",\"agent_match\":";
         json_vector(out, result.agent_match);
-        out << ",\"is_weakly_stable\":" << (result.weakly_stable ? "true" : "false")
-            << ",\"is_universal_replacement_stable\":" << (result.universal_replacement_stable ? "true" : "false")
+        out << ",\"is_stable\":" << (result.stable ? "true" : "false")
+            << ",\"is_weakly_stable\":" << (result.weakly_stable ? "true" : "false")
             << ",\"algorithm_seconds\":" << std::setprecision(12) << result.algorithm_seconds << '}';
     }
     out << "}}\n";
@@ -132,10 +132,10 @@ void write_summary(std::ostream &out, const Config &config, int k,
     for (std::size_t index = 0; index < summary.size(); ++index) {
         const auto &stats = summary[index];
         out << algorithms()[index].name << '\n'
+            << "  stable: " << stats.stable << '/' << stats.profiles
+            << " (" << 100 * rate(stats.stable, stats.profiles) << "%)\n"
             << "  weakly_stable: " << stats.weakly_stable << '/' << stats.profiles
             << " (" << 100 * rate(stats.weakly_stable, stats.profiles) << "%)\n"
-            << "  universal_replacement_stable: " << stats.universal_replacement_stable << '/' << stats.profiles
-            << " (" << 100 * rate(stats.universal_replacement_stable, stats.profiles) << "%)\n"
             << "  both_stable: " << stats.both_stable << '/' << stats.profiles
             << " (" << 100 * rate(stats.both_stable, stats.profiles) << "%)\n"
             << "  mean_matched_workers: " << rate(stats.matched_workers, stats.profiles) << '\n'
@@ -149,9 +149,9 @@ void write_summary(std::ostream &out, const Config &config, int k,
 void Statistics::add(const Outcome &outcome)
 {
     ++profiles;
+    stable += outcome.stable;
     weakly_stable += outcome.weakly_stable;
-    universal_replacement_stable += outcome.universal_replacement_stable;
-    both_stable += outcome.weakly_stable && outcome.universal_replacement_stable;
+    both_stable += outcome.stable && outcome.weakly_stable;
     matched_workers += std::count_if(outcome.agent_match.begin(), outcome.agent_match.end(),
                                     [](int firm) { return firm != UNMATCHED; });
     initial_conflict_pairs += outcome.initial_conflict_pairs;
@@ -269,9 +269,9 @@ std::vector<Outcome> evaluate_profile(const Config &config, const stability_simu
             }
         }
         // Use original preferences, never the internally reduced firm preferences.
-        const bool weak = matching.is_weakly_stable(instance.worker_prefs, instance.firm_prefs, instance.colleague_prefs, config.capacities);
-        const bool universal = matching.is_universal_replacement_stable(instance.worker_prefs, instance.firm_prefs, instance.colleague_prefs, config.capacities);
-        outcomes.push_back({matching.get_agent_matchs(), seed, doctor ? doctor_conflicts : firm_conflicts, weak, universal, seconds});
+        const bool stable = matching.is_stable(instance.worker_prefs, instance.firm_prefs, instance.colleague_prefs, config.capacities);
+        const bool weakly = matching.is_weakly_stable(instance.worker_prefs, instance.firm_prefs, instance.colleague_prefs, config.capacities);
+        outcomes.push_back({matching.get_agent_matchs(), seed, doctor ? doctor_conflicts : firm_conflicts, stable, weakly, seconds});
     }
     return outcomes;
 }

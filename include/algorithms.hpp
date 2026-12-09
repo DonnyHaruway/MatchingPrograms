@@ -44,10 +44,12 @@ struct DASearchNode {
     Matching matching;
     std::vector<DAConflict> conflicts;
     std::vector<DADeletion> deletions; // In deletion order along this path.
-    bool original_ur_stable;
-    bool reduced_ur_stable;
-    // Same (worker, firm) convention as Matching::universal_replacement_blocking_pairs.
+    bool original_weakly_stable;
+    bool reduced_weakly_stable;
+    // Same (worker, firm) convention as Matching::weakly_blocking_pairs.
     std::vector<std::pair<int, int>> original_blocking_pairs;
+    // Leaf paths surviving all filters from this call downwards (not deduplicated).
+    std::vector<std::size_t> returned_leaves;
 };
 
 struct DASearchBranch {
@@ -55,18 +57,25 @@ struct DASearchBranch {
     std::optional<std::size_t> to; // nullopt = available but not executed (iterated trace).
     std::size_t conflict_index;    // Index into nodes[from].conflicts; preserves pair choice.
     int removed_worker;
+    std::vector<std::size_t> accepted_leaves;
+    std::vector<std::size_t> rejected_leaves;
 };
 
 struct DASearchTree {
     std::vector<DASearchNode> nodes; // Root is 0; recursive traversal is depth-first.
     std::vector<DASearchBranch> branches;
-    std::vector<std::size_t> leaves; // Executed nodes without colleague conflicts, stable or not.
+    std::vector<std::size_t> leaves; // All raw terminal paths, including rejected candidates.
+    std::vector<std::size_t> returned_leaves; // Root-surviving paths; may be empty.
+    std::vector<std::size_t> outputs; // Root return SET, deduplicated by assignment. Native RDA only.
 };
 
 /// @brief Exhaustively restart DA after each possible single deletion.
 /// Each nonterminal node has 2 * conflicts.size() executed branches, including duplicates.
 /// Order: firm ID, left worker ID, right worker ID, then delete left / delete right.
-/// No pruning, memoization, or early exit on a stable leaf. Inputs are unchanged.
+/// No pruning, memoization, or early exit. Inputs are unchanged.
+/// On returning from each child, retain nu iff the removed worker prefers nu(w)
+/// to the conflict firm OR the other worker remains at that firm.
+/// leaves preserves the raw tree; outputs is the thesis RDA return set.
 DASearchTree recursive_doctor_proposing_DA_algorithm(
     const int &n_agents, const int &n_firms,
     const std::vector<int> &firm_capacities,

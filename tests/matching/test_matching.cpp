@@ -76,7 +76,7 @@ TEST(MatchingTest, ComputeScores) {
     m.print();
 }
 
-TEST(MatchingTest, IsStable) {
+TEST(MatchingTest, IsStronglyStable) {
     vector<int> agent_match = {0, 1, 0};
 
     vector<set<int>> firm_match = {
@@ -101,5 +101,5 @@ TEST(MatchingTest, IsStable) {
 
     vector<int> firm_capacities = {2, 2};
     Matching m = Matching(agent_match, firm_match);
-    EXPECT_EQ(m.is_stable(agent_prefs, firm_prefs, agent_col_prefs, firm_capacities), false);
+    EXPECT_EQ(m.is_strongly_stable(agent_prefs, firm_prefs, agent_col_prefs, firm_capacities), true);
 }

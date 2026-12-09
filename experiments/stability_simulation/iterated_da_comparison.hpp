@@ -35,15 +35,15 @@ struct Outcome {
     std::vector<int> agent_match;
     std::uint32_t algorithm_seed;
     int initial_conflict_pairs;
+    bool stable;
     bool weakly_stable;
-    bool universal_replacement_stable;
     double algorithm_seconds;
 };
 
 struct Statistics {
     std::uint64_t profiles = 0;
+    std::uint64_t stable = 0;
     std::uint64_t weakly_stable = 0;
-    std::uint64_t universal_replacement_stable = 0;
     std::uint64_t both_stable = 0;
     std::uint64_t matched_workers = 0;
     std::uint64_t initial_conflict_pairs = 0;

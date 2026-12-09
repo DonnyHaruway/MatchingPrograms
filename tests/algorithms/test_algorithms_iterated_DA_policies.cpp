@@ -238,7 +238,7 @@ TEST_P(IteratedDAPolicies, BothPoliciesHandleEmptyMarketsAndUnacceptablePreferen
         EXPECT_EQ(run(history, {0}, {{1}}, {{1}}, {{0}}).get_agent_matchs(), (vector<int>{UNMATCHED}));
         EXPECT_EQ(run(history, {1}, {{-1}}, {{1}}, {{0}}).get_agent_matchs(), (vector<int>{UNMATCHED}));
         EXPECT_EQ(run(history, {1}, {{1}}, {{-1}}, {{0}}).get_agent_matchs(), (vector<int>{UNMATCHED}));
-        EXPECT_EQ(run(history, {1}, {{0}}, {{0}}, {{0}}).get_agent_matchs(), (vector<int>{0}));
+        EXPECT_EQ(run(history, {1}, {{0}}, {{0}}, {{0}}).get_agent_matchs(), (vector<int>{UNMATCHED}));
     }
 }
 

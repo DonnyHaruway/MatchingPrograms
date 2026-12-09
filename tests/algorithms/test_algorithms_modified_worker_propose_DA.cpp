@@ -100,12 +100,12 @@ TEST(ModifiedWorkerDA, NegativePreferencesZeroCapacityAndZeroScores)
     auto matching = modified_worker_proposing_DA_algorithm(
         3, 2, {0, 2}, {{2, 1}, {-1, 0}, {1, 1}}, {{3, 2, 1}, {2, 0, -1}},
         vector<vector<int>>(3, vector<int>(3, 0)), 42);
-    EXPECT_EQ(matching.get_agent_matchs(), (vector<int>{1, 1, UNMATCHED}));
+    EXPECT_EQ(matching.get_agent_matchs(), (vector<int>{1, UNMATCHED, UNMATCHED}));
     auto unacceptable = modified_worker_proposing_DA_algorithm(
         1, 1, {1}, {{-1}}, {{1}}, {{0}}, 42);
     EXPECT_EQ(unacceptable.get_agent_matchs(), (vector<int>{UNMATCHED}));
     auto zero = modified_worker_proposing_DA_algorithm(1, 1, {1}, {{0}}, {{0}}, {{0}}, 42);
-    EXPECT_EQ(zero.get_agent_matchs(), (vector<int>{0}));
+    EXPECT_EQ(zero.get_agent_matchs(), (vector<int>{UNMATCHED}));
 }
 
 TEST(ModifiedWorkerDA, EmptyMarketsTerminate)
@@ -147,13 +147,13 @@ TEST(ModifiedWorkerDA, WithoutConflictsAgreesWithStandardWorkerDAForStrictPrefer
         system.set_firm_capacities({1 + static_cast<int>(seed % 3), 1, 2});
         auto matching = system.run_algorithm("modified_worker_propose_DA", seed);
         EXPECT_EQ(matching, system.run_algorithm("doctor_propose_DA"));
-        EXPECT_TRUE(matching.is_universal_replacement_stable(
+        EXPECT_TRUE(matching.is_weakly_stable(
             system.get_agent_prefs(), system.get_firm_prefs(), system.get_agent_col_prefs(),
             system.get_firm_capacities()));
     }
 }
 
-TEST(ModifiedWorkerDA, RandomDeletionCanLeaveUniversalBlockingPair)
+TEST(ModifiedWorkerDA, RandomDeletionCanLeaveWeakBlockingPair)
 {
     const vector<vector<int>> agent_prefs = {{2, 1}, {2, 1}, {1, 2}, {1, 2}};
     const vector<vector<int>> firm_prefs = {{4, 3, 2, 1}, {4, 1, 2, 3}};
@@ -166,12 +166,12 @@ TEST(ModifiedWorkerDA, RandomDeletionCanLeaveUniversalBlockingPair)
             4, 2, {2, 1}, agent_prefs, firm_prefs, col_prefs, seed);
         if (matching.get_agent_matchs() == vector<int>{1, UNMATCHED, 0, 0}) {
             saw_counterexample = true;
-            EXPECT_FALSE(matching.is_universal_replacement_stable(
+            EXPECT_FALSE(matching.is_weakly_stable(
                 agent_prefs, firm_prefs, col_prefs, {2, 1}));
-            EXPECT_EQ(matching.universal_replacement_blocking_pairs(
+            EXPECT_EQ(matching.weakly_blocking_pairs(
                 agent_prefs, firm_prefs, col_prefs, {2, 1}), (vector<pair<int, int>>{{0, 0}}));
         } else {
-            saw_stable |= matching.is_universal_replacement_stable(
+            saw_stable |= matching.is_weakly_stable(
                 agent_prefs, firm_prefs, col_prefs, {2, 1});
         }
     }

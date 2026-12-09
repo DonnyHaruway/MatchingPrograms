@@ -28,11 +28,11 @@ TEST(Algorithms, FirmDictatorAlgorithm1)
     ms.set_firm_capacities(capacities);
     Matching matching = ms.run_algorithm("firm_dictator");
     matching.print();
-    if (matching.is_stable(agent_prefs, firm_prefs, agent_col_prefs, capacities)) {
+    if (matching.is_strongly_stable(agent_prefs, firm_prefs, agent_col_prefs, capacities)) {
         cout << "The matching is stable." << endl;
     } else {
         cout << "The matching is not stable." << endl;
-        auto blocking_pairs_list = matching.blocking_pairs(agent_prefs, firm_prefs, agent_col_prefs, capacities);
+        auto blocking_pairs_list = matching.strongly_blocking_pairs(agent_prefs, firm_prefs, agent_col_prefs, capacities);
         cout << "Blocking pairs:\n";
         for (auto [a, f] : blocking_pairs_list) {
             cout << "  Agent " << a << " and Firm " << f << "\n";
@@ -60,14 +60,14 @@ TEST(Algorithms, FirmDictatorAlgorithm_RankedTest)
 
         Matching m = ms.run_algorithm("firm_dictator");
 
-        if (m.is_stable(ms.get_agent_prefs(), ms.get_firm_prefs(), ms.get_agent_col_prefs(), capacities)) {
+        if (m.is_strongly_stable(ms.get_agent_prefs(), ms.get_firm_prefs(), ms.get_agent_col_prefs(), capacities)) {
             cnt++;
         } else {
             cout << "Trial " << i << ":\n";
             cout << "The matching is not stable." << endl;
             ms.print_prefs();
             m.print();
-            auto blocking_pairs_list = m.blocking_pairs(ms.get_agent_prefs(), ms.get_firm_prefs(), ms.get_agent_col_prefs(), capacities);
+            auto blocking_pairs_list = m.strongly_blocking_pairs(ms.get_agent_prefs(), ms.get_firm_prefs(), ms.get_agent_col_prefs(), capacities);
             cout << "Blocking pairs:\n";
             for (auto [a, f] : blocking_pairs_list) {
                 cout << "  Agent " << a << " and Firm " << f << "\n";

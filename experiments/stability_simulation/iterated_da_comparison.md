@@ -3,15 +3,15 @@
 ランダム削除・履歴優先削除・企業選好による削除の3方式について、個人提案版と企業提案版の計6アルゴリズムを比較する。
 同じ選好プロファイルを6方式すべてに入力し、各出力を元の選好に対して独立に判定する。
 
-- weak stability：既存の `Matching::is_weakly_stable`
-- universal replacement stability：既存の `Matching::is_universal_replacement_stable`
+- stability：`Matching::is_stable`
+- weak stability： `Matching::is_weakly_stable`
 
-通常の stability は調べない。安定なマッチングの存在を全探索する実験でもない。
+強安定性は調べない。安定なマッチングの存在を全探索する実験でもない。
 割合の分母は、各Kについて生成した全プロファイル数。
 
 ## ビルド・実行
 
-`programs` をカレントディレクトリにして実行する。
+リポジトリ直下をカレントディレクトリにして実行する。
 
 ```sh
 cmake -S . -B build
@@ -86,7 +86,7 @@ JSONLの `agent_match` は個人ID順の所属企業ID（いずれも0始まり�
 `algorithm_seconds` はDAアルゴリズム実行部分のみの時間で、安定性の判定やファイル保存の時間を含まない。
 小さいプロファイルでのスレッド生成の負担を避けるため、この実行ファイル内ではOpenMPのスコア計算を1スレッドに設定する。
 
-universal replacement stability は、満員の企業に対する置換に加えて、空席への追加によるブロッキングも調べる。
+weak stability は、満員の企業に対する置換に加えて、空席への追加によるブロッキングも調べる。
 空席の場合は、個人が移動先を現在より好み、企業がその個人の追加を好み（企業選好スコアが正）、
 追加後にどちらの方向にも同僚の拒否がない場合にブロッキングとなる。
 満員の場合は、企業が候補者を少なくとも1人の在籍者より好み、誰と置換しても同僚の拒否がない場合を対象とする。
@@ -97,11 +97,11 @@ CSV・JSONL・集計に `vacancy_blocking=true` を記録する。2026-10-14の�
 保存済みの結果から抽出できる。アルゴリズムを再実行する必要はない。
 
 ```sh
-python3 experiments/stability_simulation/extract_universal_replacement_failures.py \
+python3 experiments/stability_simulation/extract_weak_stability_failures.py \
   experiments/stability_simulation/outputs/iterated_da_5x8/run_YYYYMMDD_HHMMSS_seed20261014/k7/instances.jsonl
 ```
 
-入力と同じディレクトリに `universal_replacement_failures/` を作成し、
+入力と同じディレクトリに `weak_stability_failures/` を作成し、
 少なくとも1方式が判定を満たさなかったプロファイルを `profiles.jsonl` に、
 各方式が満たさなかったプロファイルを方式名ごとのJSONLに保存する。
 元の選好・定員・全6方式の出力も保持する。
@@ -118,7 +118,7 @@ cmake --build build --target exhaustive_iterated_da_profile -j4
 ```
 
 `--trial` は比較実験の0始まりの試行番号。seed・K・定員・同僚選好モード・企業スコア尺度を比較実験と一致させる。
-同じ生成器で選好を再現し、未マッチを含む定員内の全割当を、途中で打ち切らずに既存の universal replacement stability 判定にかける。
+同じ生成器で選好を再現し、未マッチを含む定員内の全割当を、途中で打ち切らずに既存の weak stability 判定にかける。
 人数別の列挙件数・安定件数・最初の安定な配置を `summary.txt` に、全8人をマッチさせる安定配置をすべて `all_8_matched_stable_matchings.csv` に保存する。
 `profile_fingerprint.txt` は3種類の選好行列を記録し、保存済みのプロファイルとの一致確認に使える。
 空席への追加もブロッキングに含むため、全員未マッチでも受け入れ可能な企業・個人の組があれば不安定になる。

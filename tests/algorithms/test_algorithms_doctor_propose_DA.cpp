@@ -8,7 +8,7 @@ TEST(Algorithms, DoctorProposeDARejectsNegativePreferences)
 {
     auto matching = doctor_proposing_DA_algorithm(
         3, 2, {2, 1}, {{-1, -2}, {2, 1}, {0, -1}}, {{3, -1, 1}, {3, 2, 1}});
-    EXPECT_EQ(matching.get_agent_matchs(), (vector<int>{UNMATCHED, 1, 0}));
+    EXPECT_EQ(matching.get_agent_matchs(), (vector<int>{UNMATCHED, 1, UNMATCHED}));
 }
 
 TEST(Algorithms, DoctorProposeDAZeroCapacity)
@@ -43,7 +43,7 @@ TEST(Algorithms, DoctorProposeDA1)
     ms.set_firm_capacities(capacities);
     Matching m = ms.run_algorithm("doctor_propose_DA");
     m.compute_scores(agent_prefs, firm_prefs, agent_col_prefs);
-    EXPECT_EQ(m.is_stable(ms.get_agent_prefs(), ms.get_firm_prefs(), ms.get_agent_col_prefs(), ms.get_firm_capacities()), true);
+    EXPECT_EQ(m.is_strongly_stable(ms.get_agent_prefs(), ms.get_firm_prefs(), ms.get_agent_col_prefs(), ms.get_firm_capacities()), true);
 }
 
 TEST(Algorithms, DoctorProposeDAStabilityCheck)
@@ -62,7 +62,7 @@ TEST(Algorithms, DoctorProposeDAStabilityCheck)
         // ms.print_prefs();
         Matching m = ms.run_algorithm("doctor_propose_DA");
         // m.print();
-        if (m.is_stable(ms.get_agent_prefs(), ms.get_firm_prefs(), ms.get_agent_col_prefs(), ms.get_firm_capacities())) cnt++;
+        if (m.is_strongly_stable(ms.get_agent_prefs(), ms.get_firm_prefs(), ms.get_agent_col_prefs(), ms.get_firm_capacities())) cnt++;
     }
 
     cout << "Stable matchings found: " << cnt << " out of " << 1e5 << endl;

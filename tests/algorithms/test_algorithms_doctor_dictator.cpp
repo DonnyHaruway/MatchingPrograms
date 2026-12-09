@@ -71,7 +71,7 @@ using namespace MatchingTypes;
 //     Matching matching = ms.run_algorithm("doctor_dictator");
 //     matching.compute_scores(agent_prefs, firm_prefs, agent_col_prefs);
 //     matching.print();
-//     if (matching.is_stable(agent_prefs, firm_prefs, agent_col_prefs, capacities)) {
+//     if (matching.is_strongly_stable(agent_prefs, firm_prefs, agent_col_prefs, capacities)) {
 //         cout << "The matching is stable." << endl;
 //     } else {
 //         cout << "The matching is not stable." << endl;
@@ -97,14 +97,14 @@ TEST(Algorithms, DictatorLikeAlgorithm_RankedRandomTest1)
 
         Matching m = ms.run_algorithm("doctor_dictator");
 
-        if (m.is_stable(ms.get_agent_prefs(), ms.get_firm_prefs(), ms.get_agent_col_prefs(), capacities)) {
+        if (m.is_strongly_stable(ms.get_agent_prefs(), ms.get_firm_prefs(), ms.get_agent_col_prefs(), capacities)) {
             cnt++;
         } else {
             cout << "Trial " << i << ":\n";
             cout << "The matching is not stable." << endl;
             ms.print_prefs();
             m.print();
-            auto blocking_pairs_list = m.blocking_pairs(ms.get_agent_prefs(), ms.get_firm_prefs(), ms.get_agent_col_prefs(), capacities);
+            auto blocking_pairs_list = m.strongly_blocking_pairs(ms.get_agent_prefs(), ms.get_firm_prefs(), ms.get_agent_col_prefs(), capacities);
             cout << "Blocking pairs:\n";
             for (auto [a, f] : blocking_pairs_list) {
                 cout << "  Agent " << a << " and Firm " << f << "\n";
@@ -135,14 +135,14 @@ TEST(Algorithms, DictatorLikeAlgorithm_RankedRandomTest2)
 
         Matching m = ms.run_algorithm("doctor_dictator");
 
-        if (m.is_stable(ms.get_agent_prefs(), ms.get_firm_prefs(), ms.get_agent_col_prefs(), capacities)) {
+        if (m.is_strongly_stable(ms.get_agent_prefs(), ms.get_firm_prefs(), ms.get_agent_col_prefs(), capacities)) {
             cnt++;
         } else {
             cout << "Trial " << i << ":\n";
             cout << "The matching is not stable." << endl;
             ms.print_prefs();
             m.print();
-            auto blocking_pairs_list = m.blocking_pairs(ms.get_agent_prefs(), ms.get_firm_prefs(), ms.get_agent_col_prefs(), capacities);
+            auto blocking_pairs_list = m.strongly_blocking_pairs(ms.get_agent_prefs(), ms.get_firm_prefs(), ms.get_agent_col_prefs(), capacities);
             cout << "Blocking pairs:\n";
             for (auto [a, f] : blocking_pairs_list) {
                 cout << "  Agent " << a << " and Firm " << f << "\n";
@@ -151,7 +151,7 @@ TEST(Algorithms, DictatorLikeAlgorithm_RankedRandomTest2)
 
             auto all_matchings = ms.make_all_matchings();
             for (auto &match : all_matchings) {
-                if (match.is_stable(ms.get_agent_prefs(), ms.get_firm_prefs(), ms.get_agent_col_prefs(), capacities)) {
+                if (match.is_strongly_stable(ms.get_agent_prefs(), ms.get_firm_prefs(), ms.get_agent_col_prefs(), capacities)) {
                     cout << "A stable matching found among all matchings:\n";
                     match.print();
                     break;

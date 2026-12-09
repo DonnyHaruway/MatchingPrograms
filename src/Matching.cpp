@@ -2,6 +2,7 @@
 #include "CommonTypes.hpp"
 #include <climits>
 #include <iterator>
+#include <algorithm>
 
 using namespace MatchingTypes;
 
@@ -99,223 +100,140 @@ bool Matching::is_individually_rational(
     const std::vector<std::vector<int>> &agent_col_prefs
 )
 {
-    this->compute_scores(agent_prefs, firm_prefs, agent_col_prefs);
-    for (int agent=0; agent<n_agent; agent++) {
-        if (agent_scores[agent] < 0) return false;
+    // Scores remain available to callers, but acceptance is checked per match.
+    // An unacceptable incumbent cannot be offset by another incumbent's score.
+    compute_scores(agent_prefs, firm_prefs, agent_col_prefs);
+    for (int worker = 0; worker < n_agent; ++worker) {
+        const int firm = agent_matchs[worker];
+        if (firm != UNMATCHED && (agent_prefs[worker][firm] <= 0
+            || firm_prefs[firm][worker] <= 0)) return false;
     }
-    for (int firm=0; firm<n_firm; firm++) {
-        if (firm_scores[firm] < 0) return false;
-    }
+    for (const auto &team : firm_matchs)
+        if (!has_no_colleague_rejections(team, agent_col_prefs)) return false;
     return true;
+}
+
+namespace {
+enum class Stability { weak, ordinary, strong };
+
+std::vector<std::pair<int, int>> find_blocking_pairs(
+    const Matching &matching, Stability definition,
+    const std::vector<std::vector<int>> &workers,
+    const std::vector<std::vector<int>> &firms,
+    const std::vector<std::vector<int>> &colleagues,
+    const std::vector<int> &capacities)
+{
+    std::vector<std::pair<int, int>> result;
+    const auto &assignment = matching.get_agent_matchs();
+    const auto &teams = matching.get_firm_matchs();
+    for (int firm = 0; firm < static_cast<int>(teams.size()); ++firm) {
+        const auto &team = teams[firm];
+        if (capacities[firm] <= 0 || team.size() > static_cast<std::size_t>(capacities[firm])) continue;
+        for (int worker = 0; worker < static_cast<int>(assignment.size()); ++worker) {
+            const int current = assignment[worker];
+            if (current == firm || workers[worker][firm] <= (current == UNMATCHED ? 0 : workers[worker][current])) continue;
+            auto replacement_feasible = [&](int removed) {
+                auto after = team;
+                after.erase(removed);
+                after.insert(worker);
+                return has_no_colleague_rejections(after, colleagues);
+            };
+            const bool vacancy = team.size() < static_cast<std::size_t>(capacities[firm]);
+            bool blocks = false;
+            if (vacancy && firms[firm][worker] > 0) {
+                auto after = team;
+                after.insert(worker);
+                blocks = has_no_colleague_rejections(after, colleagues);
+            }
+            if (!blocks && definition == Stability::strong) {
+                // Exactly one incumbent can be removed, including at a firm with vacancies.
+                for (int incumbent : team)
+                    if (firms[firm][worker] > firms[firm][incumbent] && replacement_feasible(incumbent)) {
+                        blocks = true;
+                        break;
+                    }
+            } else if (!blocks && !vacancy && !team.empty()) {
+                const int worst = *std::min_element(team.begin(), team.end(), [&](int a, int b) {
+                    return firms[firm][a] < firms[firm][b];
+                });
+                if (firms[firm][worker] > firms[firm][worst]) {
+                    blocks = definition == Stability::ordinary ? replacement_feasible(worst)
+                        : std::all_of(team.begin(), team.end(), replacement_feasible);
+                }
+            }
+            if (blocks) result.emplace_back(worker, firm);
+        }
+    }
+    return result;
+}
+
+bool within_capacities(const Matching &matching, const std::vector<int> &capacities)
+{
+    const auto &teams = matching.get_firm_matchs();
+    for (std::size_t f = 0; f < teams.size(); ++f)
+        if (capacities[f] < 0 || teams[f].size() > static_cast<std::size_t>(capacities[f])) return false;
+    return true;
+}
+} // namespace
+
+std::vector<std::pair<int,int>> Matching::weakly_blocking_pairs(
+    const std::vector<std::vector<int>> &agent_prefs,
+    const std::vector<std::vector<int>> &firm_prefs,
+    const std::vector<std::vector<int>> &agent_col_prefs,
+    const std::vector<int> &firm_capacities)
+{
+    return find_blocking_pairs(*this, Stability::weak, agent_prefs, firm_prefs, agent_col_prefs, firm_capacities);
+}
+
+bool Matching::is_weakly_stable(
+    const std::vector<std::vector<int>> &agent_prefs,
+    const std::vector<std::vector<int>> &firm_prefs,
+    const std::vector<std::vector<int>> &agent_col_prefs,
+    const std::vector<int> &firm_capacities)
+{
+    return within_capacities(*this, firm_capacities)
+        && is_individually_rational(agent_prefs, firm_prefs, agent_col_prefs)
+        && weakly_blocking_pairs(agent_prefs, firm_prefs, agent_col_prefs, firm_capacities).empty();
 }
 
 std::vector<std::pair<int,int>> Matching::blocking_pairs(
     const std::vector<std::vector<int>> &agent_prefs,
     const std::vector<std::vector<int>> &firm_prefs,
     const std::vector<std::vector<int>> &agent_col_prefs,
-    const std::vector<int> &firm_capacities
-)
+    const std::vector<int> &firm_capacities)
 {
-    this->compute_scores(agent_prefs, firm_prefs, agent_col_prefs);
-    std::vector<std::pair<int,int>> blocking_pairs_list;
-    for (int firm=0; firm<n_firm; firm++) {
-        // サブセットをfirmごとに1回だけ生成（agentループの外に移動）
-        std::vector<int> set_firm_match(firm_matchs[firm].begin(), firm_matchs[firm].end());
-        std::map<int, std::vector<std::set<int>>> subset_map = generate_all_subsets_by_size(set_firm_match, firm_capacities[firm]);
-
-        for (int agent=0; agent<n_agent; agent++) {
-            // Only unmatched (agent, firm) pairs can be blocking pairs.
-            if (agent_matchs[agent] == firm) continue;
-            for (auto& [size, subsets] : subset_map) {
-                if (size+1 > firm_capacities[firm]) break;
-                for (const auto& subset : subsets) {
-                    if (subset.count(agent)) continue;
-                    std::set<int> set_tmp = subset;
-                    set_tmp.insert(agent);
-
-                    int firm_score_after = compute_firm_score(set_tmp, firm_prefs[firm]);
-                    if (firm_scores[firm] >= firm_score_after) continue;
-
-                    int agent_score_after = compute_agent_score(firm, set_tmp, agent_prefs[agent], agent_col_prefs[agent]);
-                    if (agent_scores[agent] >= agent_score_after) continue;
-
-                    bool col_blocking_flag = true;
-                    for (int agent_col : set_tmp) {
-                        if (agent_col == agent) continue;
-                        int col_score_after = compute_agent_score(firm, set_tmp, agent_prefs[agent_col], agent_col_prefs[agent_col]);
-                        if (agent_scores[agent_col] > col_score_after) {
-                            col_blocking_flag=false;
-                            break;
-                        }
-                    }
-                    if (!col_blocking_flag) continue;
-                    blocking_pairs_list.emplace_back(agent, firm);
-                }
-            }
-        }
-    }
-    return blocking_pairs_list;
+    return find_blocking_pairs(*this, Stability::ordinary, agent_prefs, firm_prefs, agent_col_prefs, firm_capacities);
 }
 
 bool Matching::is_stable(
-        const std::vector<std::vector<int>> &agent_prefs,
-        const std::vector<std::vector<int>> &firm_prefs,
-        const std::vector<std::vector<int>> &agent_col_prefs,
-        const std::vector<int> &firm_capacities
-)
-{   
-    if (!is_individually_rational(agent_prefs, firm_prefs, agent_col_prefs)) return false;
-    auto blocking_pairs_list = blocking_pairs(agent_prefs, firm_prefs, agent_col_prefs, firm_capacities);
-    if (!blocking_pairs_list.empty()) return false;
-    return true;
-}
-
-std::vector<std::pair<int,int>> Matching::weakly_blocking_pairs(
     const std::vector<std::vector<int>> &agent_prefs,
     const std::vector<std::vector<int>> &firm_prefs,
     const std::vector<std::vector<int>> &agent_col_prefs,
-    const std::vector<int> &firm_capacities
-)
+    const std::vector<int> &firm_capacities)
 {
-    this->compute_scores(agent_prefs, firm_prefs, agent_col_prefs);
-    std::vector<std::pair<int,int>> result;
-
-    for (int firm = 0; firm < n_firm; firm++) {
-        int current_size = (int)firm_matchs[firm].size();
-        int cap = firm_capacities[firm];
-
-        for (int candidate = 0; candidate < n_agent; candidate++) {
-            if (agent_matchs[candidate] == firm) continue;
-
-            std::set<int> set_tmp;
-
-            if (current_size == cap) {
-                // Case 1: 満杯 → 最下位（タイは最小インデックス優先）を候補と入れ替え
-                int worst = -1;
-                int worst_score = INT_MAX;
-                for (int a : firm_matchs[firm]) {
-                    if (firm_prefs[firm][a] < worst_score) {
-                        worst_score = firm_prefs[firm][a];
-                        worst = a;
-                    }
-                }
-                if (worst == -1 || firm_prefs[firm][candidate] <= worst_score) continue;
-                for (int a : firm_matchs[firm])
-                    if (a != worst) set_tmp.insert(a);
-                set_tmp.insert(candidate);
-            } else {
-                // Case 2: 空き有り → そのまま追加
-                set_tmp = std::set<int>(firm_matchs[firm].begin(), firm_matchs[firm].end());
-                set_tmp.insert(candidate);
-                int firm_score_after = compute_firm_score(set_tmp, firm_prefs[firm]);
-                if (firm_score_after <= firm_scores[firm]) continue;
-            }
-
-            // エージェント側条件
-            int agent_score_after = compute_agent_score(firm, set_tmp, agent_prefs[candidate], agent_col_prefs[candidate]);
-            if (agent_score_after <= agent_scores[candidate]) continue;
-
-            // 同僚条件（set_tmp内のcandidate以外）
-            bool col_ok = true;
-            for (int a : set_tmp) {
-                if (a == candidate) continue;
-                int col_score_after = compute_agent_score(firm, set_tmp, agent_prefs[a], agent_col_prefs[a]);
-                if (col_score_after < agent_scores[a]) {
-                    col_ok = false;
-                    break;
-                }
-            }
-            if (!col_ok) continue;
-
-            result.emplace_back(candidate, firm);
-        }
-    }
-    return result;
+    return within_capacities(*this, firm_capacities)
+        && is_individually_rational(agent_prefs, firm_prefs, agent_col_prefs)
+        && blocking_pairs(agent_prefs, firm_prefs, agent_col_prefs, firm_capacities).empty();
 }
 
-bool Matching::is_weakly_stable(
-        const std::vector<std::vector<int>> &agent_prefs,
-        const std::vector<std::vector<int>> &firm_prefs,
-        const std::vector<std::vector<int>> &agent_col_prefs,
-        const std::vector<int> &firm_capacities
-)
-{
-    if (!is_individually_rational(agent_prefs, firm_prefs, agent_col_prefs)) return false;
-    auto wp = weakly_blocking_pairs(agent_prefs, firm_prefs, agent_col_prefs, firm_capacities);
-    if (!wp.empty()) return false;
-    return true;
-}
-
-std::vector<std::pair<int,int>> Matching::universal_replacement_blocking_pairs(
+std::vector<std::pair<int,int>> Matching::strongly_blocking_pairs(
     const std::vector<std::vector<int>> &agent_prefs,
     const std::vector<std::vector<int>> &firm_prefs,
     const std::vector<std::vector<int>> &agent_col_prefs,
-    const std::vector<int> &firm_capacities
-)
+    const std::vector<int> &firm_capacities)
 {
-    std::vector<std::pair<int,int>> result;
-    for (int firm = 0; firm < n_firm; ++firm) {
-        const auto &incumbents = firm_matchs[firm];
-        if (static_cast<int>(incumbents.size()) > firm_capacities[firm]) continue;
-
-        for (int candidate = 0; candidate < n_agent; ++candidate) {
-            if (agent_matchs[candidate] == firm) continue;
-            const int current_firm = agent_matchs[candidate];
-            const int current_score = current_firm == UNMATCHED
-                ? 0 : agent_prefs[candidate][current_firm];
-            if (agent_prefs[candidate][firm] <= current_score) continue;
-
-            if (static_cast<int>(incumbents.size()) < firm_capacities[firm]) {
-                // A vacancy addition must improve the firm's additive score and
-                // preserve acceptance in both colleague directions.
-                if (firm_prefs[firm][candidate] <= 0) continue;
-                auto after = incumbents;
-                after.insert(candidate);
-                if (has_no_colleague_rejections(after, agent_col_prefs)) {
-                    result.emplace_back(candidate, firm);
-                }
-                continue;
-            }
-
-            bool has_less_preferred_incumbent = false;
-            for (int incumbent : incumbents) {
-                if (firm_prefs[firm][candidate] > firm_prefs[firm][incumbent]) {
-                    has_less_preferred_incumbent = true;
-                    break;
-                }
-            }
-            if (!has_less_preferred_incumbent) continue;
-
-            bool every_replacement_feasible = true;
-            for (int incumbent : incumbents) {
-                auto after = incumbents;
-                after.erase(incumbent);
-                after.insert(candidate);
-                if (!has_no_colleague_rejections(after, agent_col_prefs)) {
-                    every_replacement_feasible = false;
-                    break;
-                }
-            }
-            if (every_replacement_feasible) result.emplace_back(candidate, firm);
-        }
-    }
-    return result;
+    return find_blocking_pairs(*this, Stability::strong, agent_prefs, firm_prefs, agent_col_prefs, firm_capacities);
 }
 
-bool Matching::is_universal_replacement_stable(
+bool Matching::is_strongly_stable(
     const std::vector<std::vector<int>> &agent_prefs,
     const std::vector<std::vector<int>> &firm_prefs,
     const std::vector<std::vector<int>> &agent_col_prefs,
-    const std::vector<int> &firm_capacities
-)
+    const std::vector<int> &firm_capacities)
 {
-    for (int firm = 0; firm < n_firm; ++firm) {
-        if (static_cast<int>(firm_matchs[firm].size()) > firm_capacities[firm]
-            || !has_no_colleague_rejections(firm_matchs[firm], agent_col_prefs)) return false;
-    }
-    if (!is_individually_rational(agent_prefs, firm_prefs, agent_col_prefs)) return false;
-    return universal_replacement_blocking_pairs(
-        agent_prefs, firm_prefs, agent_col_prefs, firm_capacities).empty();
+    return within_capacities(*this, firm_capacities)
+        && is_individually_rational(agent_prefs, firm_prefs, agent_col_prefs)
+        && strongly_blocking_pairs(agent_prefs, firm_prefs, agent_col_prefs, firm_capacities).empty();
 }
 
 void Matching::print() const

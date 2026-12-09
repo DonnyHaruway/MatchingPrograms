@@ -38,7 +38,7 @@
 空席が残っていても候補者を使い切れば停止する。
 
 返り値は `Matching`。入力の選好は変更せず、削除の記録は実行内だけで保持する。
-元の選好に対する universal-replacement 安定性は別途判定する。
+元の選好に対する weak-stability 安定性は別途判定する。
 ランダムな削除により、この安定性を満たさないマッチングを返す場合もある。
 
 ## 使用例
@@ -46,7 +46,7 @@
 ```cpp
 // ms に選好と定員を設定済みとする。
 Matching matching = ms.run_algorithm("modified_firm_propose_DA", 42);
-bool stable = matching.is_universal_replacement_stable(
+bool stable = matching.is_weakly_stable(
     ms.get_agent_prefs(), ms.get_firm_prefs(),
     ms.get_agent_col_prefs(), ms.get_firm_capacities());
 ```
