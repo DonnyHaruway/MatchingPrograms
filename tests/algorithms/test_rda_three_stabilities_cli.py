@@ -181,7 +181,8 @@ class ThreeStabilities(unittest.TestCase):
     def test_exact_counts_and_input_validation(self):
         for n, m, caps, counts in (
                 (2, 2, "1,2", [648]), (2, 3, "1,2", [62208, 62208]),
-                (3, 4, "1,1,2", [71663616000, 179159040000, 238878720000]),
+                (3, 4, "1,1,2", [71663616000, 179159040000, 238878720000,
+                                  179159040000, 71663616000, 11943936000]),
                 (3, 5, "1,2,2", [123834728448000, 557256278016000,
                                 1486016741376000, 2600529297408000])):
             for k, expected in enumerate(counts, 1):
@@ -225,7 +226,8 @@ class ThreeStabilities(unittest.TestCase):
         rng = random.Random(20261116)
         for n, m, capacities, forbidden in (
                 (2, 2, [1, 2], 1), (2, 3, [1, 2], 1), (2, 3, [1, 2], 2),
-                (3, 4, [1, 1, 2], 2), (3, 5, [1, 2, 2], 4)):
+                (3, 4, [1, 1, 2], 2), (3, 4, [1, 1, 2], 4),
+                (3, 4, [1, 1, 2], 5), (3, 4, [1, 1, 2], 6), (3, 5, [1, 2, 2], 4)):
             domain = DRIVER.Domain(n, m, capacities, forbidden)
             engine = DRIVER.Engine(BINARY.with_name("rda_stability_engine"), domain)
             try:

@@ -77,8 +77,8 @@ class Domain:
             raise ValueError("supported dimensions: 2 or 3 firms, 2 through 5 workers")
         if len(capacities) != n or any(c < 0 or c > m for c in capacities):
             raise ValueError("capacities must contain one integer in [0, workers] per firm")
-        if not 1 <= forbidden <= m - 1:
-            raise ValueError("forbidden-pairs must be between 1 and workers-1")
+        if not 1 <= forbidden <= math.comb(m, 2):
+            raise ValueError("forbidden-pairs must be between 1 and workers*(workers-1)/2")
         multiplicities = Counter(capacities)
         unique = [f for f, c in enumerate(capacities) if multiplicities[c] == 1]
         if not unique:

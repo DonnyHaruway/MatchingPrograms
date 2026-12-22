@@ -43,7 +43,7 @@ GoogleTestの指定はローカルにソースがある場合の例。補助エ�
 | `--firms N` | 企業数。現在は2または3 |
 | `--workers M` | 個人数。現在は2〜5 |
 | `--capacities C,C,...` | 企業ラベル順の定員。各値は0〜M |
-| `--forbidden-pairs K` | 無向の禁止ペア数。1〜M-1 |
+| `--forbidden-pairs K` | 無向の禁止ペア数。1〜M(M-1)/2（全ペア禁止） |
 | `--output DIRECTORY` | 新しい出力ディレクトリ |
 | `--start-id ID` | 0始まりの代表入力ID。既定0 |
 | `--count N` | 処理代表数。既定は開始IDから末尾まで |

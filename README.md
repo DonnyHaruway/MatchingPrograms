@@ -42,6 +42,18 @@ python3 experiments/weak_stability/manage_rda_exhaustive.py run \
   --output experiments/weak_stability/outputs/thesis_full_3x4_k1 --jobs 32
 ```
 
+### 3社・4人の禁止ペア数2〜6を順番に実行する
+
+バックグラウンドで動くためtmuxは不要。停止・再起動・失敗の後は、同じ `start` で続きから再開する。
+
+```bash
+python3 experiments/weak_stability/run_3x4_queue.py start
+python3 experiments/weak_stability/run_3x4_queue.py status --watch
+python3 experiments/weak_stability/run_3x4_queue.py stop
+```
+
+出力は `experiments/weak_stability/outputs/thesis_3x4_k2` 〜 `_k6`。
+
 並列数はサーバーの割当CPU数に合わせる。禁止ペア数ごとに出力先を分ける。
 旧版の出力・チェックポイントは修論版へ継続せず、新しい出力先で再計算する。
 
