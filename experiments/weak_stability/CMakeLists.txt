@@ -72,6 +72,14 @@ add_dependencies(run_rda_exhaustive rda_stability_engine)
 target_compile_definitions(run_rda_exhaustive PRIVATE
     RDA_STABILITY_DRIVER="${CMAKE_CURRENT_SOURCE_DIR}/run_rda_stability_exhaustive.py"
     RDA_STABILITY_ENGINE="$<TARGET_FILE:rda_stability_engine>")
+
+# Table-driven evaluator for 3 firms, 4 workers, capacities (1,1,2) only.
+find_package(Threads REQUIRED)
+add_executable(rda_fast_3x4_engine rda_fast_3x4_engine.cpp)
+target_compile_features(rda_fast_3x4_engine PRIVATE cxx_std_17)
+target_link_libraries(rda_fast_3x4_engine PRIVATE Threads::Threads)
+add_dependencies(rda_fast_3x4_engine rda_stability_engine)
+
 find_package(Python3 COMPONENTS Interpreter)
 if(BUILD_TESTING AND Python3_Interpreter_FOUND)
     add_test(NAME RDAThreeStabilitiesCLI
@@ -82,5 +90,9 @@ if(BUILD_TESTING AND Python3_Interpreter_FOUND)
         COMMAND "${Python3_EXECUTABLE}"
             "${CMAKE_SOURCE_DIR}/tests/algorithms/test_rda_chunk_manager.py"
             "$<TARGET_FILE:run_rda_exhaustive>")
+    add_test(NAME RDAFast3x4
+        COMMAND "${Python3_EXECUTABLE}"
+            "${CMAKE_SOURCE_DIR}/tests/algorithms/test_rda_fast_3x4.py"
+            "$<TARGET_FILE_DIR:rda_fast_3x4_engine>")
 endif()
 # Distribute disjoint input-ID ranges across processes; avoid tiny per-DA OpenMP regions.

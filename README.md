@@ -42,7 +42,16 @@ python3 experiments/weak_stability/manage_rda_exhaustive.py run \
   --output experiments/weak_stability/outputs/thesis_full_3x4_k1 --jobs 32
 ```
 
-### 3社・4人の禁止ペア数2〜6を順番に実行する
+### 3社・4人の全列挙を高速に実行する
+
+定員 `[1,1,2]` 専用。詳細は[高速版の説明](experiments/weak_stability/rda_fast_3x4.md)を参照。
+
+```bash
+cmake --build build-release --target rda_fast_3x4_engine -j8
+python3 experiments/weak_stability/run_rda_fast_3x4.py run
+```
+
+### 3社・4人の禁止ペア数2〜6を順番に現行版で実行する
 
 バックグラウンドで動くためtmuxは不要。停止・再起動・失敗の後は、同じ `start` で続きから再開する。
 
